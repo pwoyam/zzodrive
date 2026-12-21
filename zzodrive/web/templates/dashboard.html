@@ -206,6 +206,19 @@
       </div>
 
       <div class="settings-section">
+        <h3>🔑 {{ 'Telegram API Credentials' if not is_rtl else 'کلیدهای API تلگرام' }}</h3>
+        <p class="muted">{{ 'Get your own API ID and API Hash from my.telegram.org. Leave empty to use the public Telegram Desktop key (2040).' if not is_rtl else 'API ID و API Hash خود را از my.telegram.org بگیرید. خالی بگذارید تا کلید عمومی Telegram Desktop (2040) استفاده شود.' }}</p>
+        <div class="row">
+          <input type="text" id="api-id-input" placeholder="2040 (optional)" dir="ltr" inputmode="numeric">
+        </div>
+        <div class="row" style="margin-top:6px;">
+          <input type="text" id="api-hash-input" placeholder="b18441a1... (optional)" dir="ltr">
+          <button class="btn btn-primary" onclick="saveApiCredentials()">{{ 'Save' if not is_rtl else 'ذخیره' }}</button>
+        </div>
+        <p id="api-credentials-status" class="muted" style="font-size:0.78rem;margin-top:6px;"></p>
+      </div>
+
+      <div class="settings-section">
         <h3><svg class="icon"><use href="#i-globe"/></svg> {{ t('lan_title') }}</h3>
         <p class="muted">{{ t('lan_desc') }}</p>
         <div id="lan-status"></div>

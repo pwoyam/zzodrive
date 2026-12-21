@@ -967,6 +967,34 @@ def api_settings():
                 config.set_value("ZZODRIVE_OWNER_ID", oid)
             else:
                 config.delete("ZZODRIVE_OWNER_ID")
+        creds_changed = False
+        if "api_id" in data:
+            aid = str(data["api_id"] or "").strip()
+            if aid and not aid.isdigit():
+                return jsonify({"error": "api_id must be numeric"}), 400
+            old_val = config.get("ZZODRIVE_API_ID") or ""
+            if aid:
+                config.set_value("ZZODRIVE_API_ID", aid)
+            else:
+                config.delete("ZZODRIVE_API_ID")
+            if aid != old_val:
+                creds_changed = True
+        if "api_hash" in data:
+            ah = str(data["api_hash"] or "").strip()
+            if ah and not re.fullmatch(r"[0-9a-fA-F]{32}", ah):
+                return jsonify({"error": "api_hash must be 32 hex chars"}), 400
+            old_val = config.get("ZZODRIVE_API_HASH") or ""
+            if ah:
+                config.set_value("ZZODRIVE_API_HASH", ah)
+            else:
+                config.delete("ZZODRIVE_API_HASH")
+            if ah != old_val:
+                creds_changed = True
+        if creds_changed:
+            try:
+                client_manager.reset()
+            except Exception:
+                pass
         return jsonify({"ok": True})
 
     enc_count = sum(1 for f in index.all_files() if f.get("encrypted"))
@@ -975,6 +1003,10 @@ def api_settings():
         "channel": config.get("ZZODRIVE_CHANNEL_ID") or "",
         "password_set": bool(config.get("ZZODRIVE_PASSWORD")),
         "owner_id": config.get("ZZODRIVE_OWNER_ID") or "",
+        "api_id": config.get("ZZODRIVE_API_ID") or "",
+        "api_id_set": bool(config.get("ZZODRIVE_API_ID")),
+        "api_hash": config.get("ZZODRIVE_API_HASH") or "",
+        "api_hash_set": bool(config.get("ZZODRIVE_API_HASH")),
         "encrypted_count": enc_count,
     })
 
@@ -1127,8 +1159,8 @@ def api_proxy_test():
         async def _do_test():
             client = TelegramClient(
                 str(session_path),
-                config.DEFAULT_API_ID,
-                config.DEFAULT_API_HASH,
+                config.get_api_id(),
+                config.get_api_hash(),
                 **kwargs,
             )
             try:

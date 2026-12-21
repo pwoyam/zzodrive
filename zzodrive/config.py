@@ -100,6 +100,22 @@ def get_or_create_secret():
     return secret
 
 
+def get_api_id():
+    """Return user-configured API_ID or the Telegram Desktop default."""
+    val = get("ZZODRIVE_API_ID")
+    if not val:
+        return DEFAULT_API_ID
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return DEFAULT_API_ID
+
+
+def get_api_hash():
+    """Return user-configured API_HASH or the Telegram Desktop default."""
+    return get("ZZODRIVE_API_HASH") or DEFAULT_API_HASH
+
+
 def get_owner_id():
     """Return the configured owner Telegram user ID as int, or None."""
     val = get("ZZODRIVE_OWNER_ID")

@@ -1091,6 +1091,16 @@ async function loadSettings() {
         ? "✅ " + data.owner_id
         : "⚠️ Not set";
     }
+    const apiIdInput = document.getElementById("api-id-input");
+    const apiHashInput = document.getElementById("api-hash-input");
+    const apiStatus = document.getElementById("api-credentials-status");
+    if (apiIdInput) apiIdInput.value = data.api_id || "";
+    if (apiHashInput) apiHashInput.value = data.api_hash || "";
+    if (apiStatus) {
+      apiStatus.textContent = data.api_id_set
+        ? "✅ Custom API credentials"
+        : "ℹ️ Using default Telegram Desktop key (2040)";
+    }
   } catch (e) {
     console.warn("[zzoDrive] loadSettings failed:", e);
   }
@@ -1134,6 +1144,33 @@ async function saveOwner() {
     const data = await res.json();
     if (!res.ok || data.error) throw new Error(data.error || "failed");
     toast(raw ? "Owner ID saved" : "Owner ID cleared", "success");
+    loadSettings();
+  } catch (e) {
+    toast("Error: " + e.message, "error");
+  }
+}
+
+
+async function saveApiCredentials() {
+  const idVal = (document.getElementById("api-id-input")?.value || "").trim();
+  const hashVal = (document.getElementById("api-hash-input")?.value || "").trim();
+  if (idVal && !/^[0-9]+$/.test(idVal)) {
+    toast("API ID must be numeric", "error");
+    return;
+  }
+  if (hashVal && !/^[0-9a-fA-F]{32}$/.test(hashVal)) {
+    toast("API Hash must be 32 hex chars", "error");
+    return;
+  }
+  try {
+    const res = await fetch("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ api_id: idVal, api_hash: hashVal }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "failed");
+    toast(idVal ? "API credentials saved" : "API credentials cleared", "success");
     loadSettings();
   } catch (e) {
     toast("Error: " + e.message, "error");

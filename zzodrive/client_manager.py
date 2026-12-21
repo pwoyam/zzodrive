@@ -98,8 +98,8 @@ async def _get_client():
     kwargs = _make_kwargs()
     client = TelegramClient(
         str(SESSION_PATH),
-        config.DEFAULT_API_ID,
-        config.DEFAULT_API_HASH,
+        config.get_api_id(),
+        config.get_api_hash(),
         **kwargs,
     )
     await client.start(bot_token=token)

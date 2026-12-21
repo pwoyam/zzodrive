@@ -34,3 +34,46 @@ def test_owner_id_clear(tmp_config):
     config.set_value("ZZODRIVE_OWNER_ID", "123")
     config.delete("ZZODRIVE_OWNER_ID")
     assert config.get_owner_id() is None
+
+
+def test_get_api_id_default(tmp_config):
+    from zzodrive import config as cfg
+    assert cfg.get_api_id() == cfg.DEFAULT_API_ID
+
+
+def test_get_api_id_custom(tmp_config):
+    from zzodrive import config as cfg
+    cfg.set_value("ZZODRIVE_API_ID", "12345")
+    assert cfg.get_api_id() == 12345
+
+
+def test_get_api_id_invalid(tmp_config):
+    from zzodrive import config as cfg
+    cfg.set_value("ZZODRIVE_API_ID", "not-a-number")
+    assert cfg.get_api_id() == cfg.DEFAULT_API_ID
+
+
+def test_get_api_id_after_delete(tmp_config):
+    from zzodrive import config as cfg
+    cfg.set_value("ZZODRIVE_API_ID", "12345")
+    cfg.delete("ZZODRIVE_API_ID")
+    assert cfg.get_api_id() == cfg.DEFAULT_API_ID
+
+
+def test_get_api_hash_default(tmp_config):
+    from zzodrive import config as cfg
+    assert cfg.get_api_hash() == cfg.DEFAULT_API_HASH
+
+
+def test_get_api_hash_custom(tmp_config):
+    from zzodrive import config as cfg
+    custom = "0" * 32
+    cfg.set_value("ZZODRIVE_API_HASH", custom)
+    assert cfg.get_api_hash() == custom
+
+
+def test_get_api_hash_after_delete(tmp_config):
+    from zzodrive import config as cfg
+    cfg.set_value("ZZODRIVE_API_HASH", "0" * 32)
+    cfg.delete("ZZODRIVE_API_HASH")
+    assert cfg.get_api_hash() == cfg.DEFAULT_API_HASH
