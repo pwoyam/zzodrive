@@ -57,9 +57,46 @@ document.addEventListener("click", () => document.querySelector(".menu")?.remove
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelector(".menu")?.remove(); });
 function moreMenu(e) {
   e.stopPropagation();
-  const sorts = [...document.querySelectorAll("#sort-select option")].map(o => [o.textContent, () => { o.parentNode.value = o.value; loadFiles($("#search")?.value || ""); }]);
-  const views = matchMedia("(max-width: 720px)").matches ? [...document.querySelectorAll(".nav-item.extra[data-view]")].map(n => [n.textContent.trim(), () => openView(n.dataset.view, n)]) : [];
-  showMenu(e, [...views, ...(views.length ? [[tr("Proxy", "پروکسی"), showProxy]] : []), ...sorts, [tr("Setup", "راه‌اندازی"), () => (location.href = "/setup")], [tr("About", "درباره"), showAbout]]);
+  document.querySelector(".menu")?.remove();
+  const shade = document.createElement("div"), card = document.createElement("div");
+  shade.className = "menu more"; card.className = "more-card";
+  card.onclick = (ev) => ev.stopPropagation();
+  const add = (parent, cls, label, run, icon) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = cls;
+    if (icon) b.append(icon.cloneNode(true));
+    const text = document.createElement("span"); text.textContent = label; b.append(text);
+    b.onclick = () => { shade.remove(); run(); };
+    parent.append(b);
+    return b;
+  };
+  const section = (title, cls) => {
+    const h = document.createElement("h4"), box = document.createElement("div");
+    h.textContent = title; box.className = cls; card.append(h, box);
+    return box;
+  };
+  const svgOf = (n) => n?.querySelector("svg");
+  if (matchMedia("(max-width: 720px)").matches) {
+    const grid = section(tr("Browse", "دسته‌ها"), "more-grid");
+    document.querySelectorAll(".sidebar .nav-item.extra[data-view]").forEach(n => add(grid, "more-tile", n.textContent.trim(), () => openView(n.dataset.view, n), svgOf(n)));
+    add(grid, "more-tile", tr("Proxy", "پروکسی"), showProxy, svgOf(document.querySelector('.nav-item[onclick="showProxy()"]')));
+  }
+  const sortBox = section(tr("Sort by", "مرتب‌سازی"), "more-list");
+  const sel = document.getElementById("sort-select");
+  for (const o of sel.options) {
+    const b = add(sortBox, "more-row", o.textContent, () => { sel.value = o.value; loadFiles($("#search")?.value || ""); });
+    if (o.value === sel.value) b.classList.add("on");
+  }
+  const app = section("zzoDrive", "more-list");
+  add(app, "more-row", tr("Setup", "راه‌اندازی"), () => (location.href = "/setup"), svgOf(document.querySelector('a.nav-item[href*="setup"]')));
+  add(app, "more-row", tr("About", "درباره"), showAbout, svgOf(document.querySelector('.nav-item[onclick="showAbout()"]')));
+  shade.append(card);
+  document.body.append(shade);
+  if (!matchMedia("(max-width: 720px)").matches) {
+    const r = e.currentTarget.getBoundingClientRect();
+    card.style.top = r.bottom + 8 + "px";
+    card.style.left = Math.max(8, r.right - card.offsetWidth) + "px";
+  }
 }
 renderFiles = function (files, folderItems) {
   const box = document.getElementById("files-container");
