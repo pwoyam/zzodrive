@@ -240,6 +240,15 @@ async def _upload_chunked(path, remote_path, encrypted, task_id=None):
     finally:
         if tmp_enc and tmp_enc.exists():
             tmp_enc.unlink()
+        # Clean up the temp directory that split_file() created
+        if chunks:
+            try:
+                import shutil
+                parent = Path(chunks[0]).parent
+                if parent.name.startswith("zzodrive-chunks-"):
+                    shutil.rmtree(parent, ignore_errors=True)
+            except Exception as _e:
+                print(f"[chunked] tmpdir cleanup failed: {_e}")
 
 
 async def _download_chunked(entry, dest_path, task_id=None):

@@ -619,6 +619,7 @@ def api_preview(msg_id):
                 resp = send_file(str(cached_path), mimetype=safe_mime, conditional=True)
                 resp.headers["X-Cache"] = "HIT"
                 resp.headers["X-Content-Type-Options"] = "nosniff"
+                resp.headers["X-Frame-Options"] = "SAMEORIGIN"
                 resp.headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; media-src 'self'; object-src 'none'; script-src 'none';"
                 return resp
 
@@ -659,6 +660,7 @@ def api_preview(msg_id):
     resp = send_file(str(tmp_file), mimetype=safe_mime, conditional=True)
     resp.headers["X-Cache"] = "MISS"
     resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "SAMEORIGIN"
     resp.headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; media-src 'self'; object-src 'none'; script-src 'none';"
     return resp
 
