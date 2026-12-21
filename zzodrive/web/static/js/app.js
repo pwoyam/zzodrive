@@ -754,13 +754,13 @@ function updateBackButton() {
     if (titleEl) {
       const parts = currentFolder.split("/");
       const folderName = parts[parts.length - 1];
-      titleEl.textContent = "📁 " + folderName;
+      titleEl.textContent = folderName;
     }
   } else {
     // در root هستیم
     btn.style.display = "none";
     if (titleEl) {
-      titleEl.textContent = "📁 " + (I18N.my_drive || "My Drive");
+      titleEl.textContent = (I18N.my_drive || "My Drive");
     }
   }
 }

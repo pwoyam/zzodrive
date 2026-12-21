@@ -3,56 +3,15 @@
 
 {% block content %}
 
-  <!-- Top Bar: Search + Actions -->
-  <div class="top-bar">
-    <div class="search-wrap">
-      <input id="search" type="text" placeholder="{{ t('search_placeholder') }}" autocomplete="off">
-    </div>
-    <div class="top-actions">
-      <button class="icon-btn-top" title="{{ t('about') }}" onclick="showAbout()">
-        <svg class="icon"><use href="#i-user"/></svg>
-      </button>
-      <button class="icon-btn-top" title="{{ t('settings') }}" onclick="showSettings()">
-        <svg class="icon"><use href="#i-settings"/></svg>
-      </button>
-      <button class="icon-btn-top primary" title="{{ t('upload') }}" onclick="showUpload()">
-        <svg class="icon"><use href="#i-upload"/></svg>
-      </button>
-    </div>
-  </div>
-
-  <!-- Title + Breadcrumb -->
-  <div class="page-header-block">
-    <div class="page-title-row">
-      <h1 class="page-title" id="page-title">📁 {{ t('my_drive') }}</h1>
-      <button class="btn-back" id="back-btn" onclick="goBack()" style="display:none;" title="{{ t('back') }}">
-        <svg class="icon"><use href="#i-arrow-left"/></svg>
-        <span>{{ t('back') }}</span>
-      </button>
-    </div>
-    <nav id="breadcrumb" class="breadcrumb"></nav>
-  </div>
-
-  <!-- Action Row -->
-  <div class="action-row">
-    <button class="btn btn-primary" onclick="showUpload()">
-      <svg class="icon"><use href="#i-upload"/></svg>
-      {{ t('upload') }}
-    </button>
-    <button class="btn btn-glass" onclick="newFolder()">
-      <svg class="icon"><use href="#i-folder-plus"/></svg>
-      {{ t('new_folder') }}
-    </button>
-    <div style="flex:1;"></div>
-    <select id="sort-select" class="sort-select" onchange="loadFiles()">
-      <option value="name-asc">{{ t('sort_name_asc') }}</option>
-      <option value="name-desc">{{ t('sort_name_desc') }}</option>
-      <option value="size-desc">{{ t('sort_size_desc') }}</option>
-      <option value="size-asc">{{ t('sort_size_asc') }}</option>
-      <option value="date-desc">{{ t('sort_date_desc') }}</option>
-      <option value="date-asc">{{ t('sort_date_asc') }}</option>
-    </select>
-  </div>
+  <header class="toolbar">
+<div class="pill"><button type="button" id="back-btn" aria-label="{{ 'Back' if lang != 'fa' else 'قبلی' }}" title="{{ 'Back' if lang != 'fa' else 'قبلی' }}" onclick="goBack()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button><button type="button" id="fwd-btn" aria-label="{{ 'Forward' if lang != 'fa' else 'بعدی' }}" title="{{ 'Forward' if lang != 'fa' else 'بعدی' }}" onclick="goForward()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button></div>
+<h1 class="page-title" id="page-title">{{ t('my_drive') }}</h1><span class="grow"></span>
+<div class="pill"><button type="button"  aria-label="{{ 'Change view' if lang != 'fa' else 'تغییر نما' }}" title="{{ 'Change view' if lang != 'fa' else 'تغییر نما' }}" onclick="document.body.classList.toggle('list')"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button></div>
+<div class="pill"><button type="button"  aria-label="{{ 'New folder' if lang != 'fa' else 'پوشه جدید' }}" title="{{ 'New folder' if lang != 'fa' else 'پوشه جدید' }}" onclick="newFolder()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3zM12 11v5m-2.5-2.5h5"/></svg></button><button type="button"  aria-label="{{ 'Upload' if lang != 'fa' else 'آپلود' }}" title="{{ 'Upload' if lang != 'fa' else 'آپلود' }}" onclick="showUpload()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4l4-4 4 4M5 13v7h14v-7"/></svg></button><button type="button"  aria-label="{{ 'More' if lang != 'fa' else 'بیشتر' }}" title="{{ 'More' if lang != 'fa' else 'بیشتر' }}" onclick="moreMenu(event)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div>
+<div class="pill search"><button type="button"  aria-label="{{ 'Search' if lang != 'fa' else 'جستجو' }}" title="{{ 'Search' if lang != 'fa' else 'جستجو' }}" onclick="this.parentNode.classList.toggle('open');document.getElementById('search').focus()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5"/></svg></button><input id="search" type="search" aria-label="{{ t('search_placeholder') }}" placeholder="{{ t('search_placeholder') }}" autocomplete="off"></div>
+<select id="sort-select" hidden onchange="loadFiles()"><option value="name-asc">{{ t('sort_name_asc') }}</option><option value="name-desc">{{ t('sort_name_desc') }}</option><option value="size-desc">{{ t('sort_size_desc') }}</option><option value="size-asc">{{ t('sort_size_asc') }}</option><option value="date-desc">{{ t('sort_date_desc') }}</option><option value="date-asc">{{ t('sort_date_asc') }}</option></select>
+</header>
+<nav id="breadcrumb" class="breadcrumb"></nav>
 
   <!-- Files -->
   <div id="files-container" class="files-container">

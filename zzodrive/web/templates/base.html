@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ lang }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}">
+<html lang="{{ lang }}" dir="ltr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,12 +7,10 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-{% if is_rtl %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/rtl.css') }}">
-{% endif %}
+
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text></svg>">
 </head>
 <body>
@@ -63,70 +61,18 @@
 
   <!-- ==================== Sidebar ==================== -->
   <aside class="sidebar">
-    <div class="logo">
-      <div class="logo-icon"><svg class="icon"><use href="#i-cloud"/></svg></div>
-      <span class="logo-text">zzoDrive</span>
-    </div>
-
-    <nav class="nav">
-      <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
-        <span class="nav-icon"><svg class="icon"><use href="#i-home"/></svg></span>
-        <span>{{ t('files') }}</span>
-      </a>
-      <a href="#" class="nav-item" onclick="showUpload();return false;">
-        <span class="nav-icon"><svg class="icon"><use href="#i-upload-cloud"/></svg></span>
-        <span>{{ t('upload') }}</span>
-      </a>
-
-      <div class="nav-divider"></div>
-
-      <a href="#" class="nav-item" onclick="showSettings();return false;">
-        <span class="nav-icon"><svg class="icon"><use href="#i-settings"/></svg></span>
-        <span>{{ t('settings') }}</span>
-      </a>
-      <a href="#" class="nav-item" onclick="showProxy();return false;">
-        <span class="nav-icon"><svg class="icon"><use href="#i-globe"/></svg></span>
-        <span>{{ t('proxy') }}</span>
-      </a>
-      <a href="{{ url_for('setup') }}" class="nav-item {% if request.endpoint == 'setup' %}active{% endif %}">
-        <span class="nav-icon"><svg class="icon"><use href="#i-cpu"/></svg></span>
-        <span>{{ t('setup') }}</span>
-      </a>
-      <a href="#" class="nav-item" onclick="showAbout();return false;">
-        <span class="nav-icon"><svg class="icon"><use href="#i-user"/></svg></span>
-        <span>{{ t('about') }}</span>
-      </a>
-    </nav>
-
-    <div style="flex:1;"></div>
-
-    <div class="sidebar-stats">
-      <div class="stat-row">
-        <span>{{ t('stat_files') }}</span>
-        <strong>{{ stats.count }}</strong>
-      </div>
-      <div class="stat-row">
-        <span>{{ t('stat_size') }}</span>
-        <strong>{{ stats.total_size }}</strong>
-      </div>
-      <div class="stat-row">
-        <span>{{ t('stat_encrypted') }}</span>
-        <strong>{{ stats.encrypted }}</strong>
-      </div>
-    </div>
-
-    <div class="lang-switch">
-      {% if lang == 'fa' %}
-        <a href="{{ url_for('set_lang', code='en') }}">🌐 English</a>
-      {% else %}
-        <a href="{{ url_for('set_lang', code='fa') }}">🌐 فارسی</a>
-      {% endif %}
-    </div>
-
-    <div class="sidebar-footer">
-      <small>v{{ version }} · MIT</small>
-    </div>
-  </aside>
+<div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+<button type="button" class="nav-item " data-view="recent" onclick="openView('recent',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5h-4M12 3a9 9 0 100 18 9 9 0 000-18z"/></svg><span>{{ 'Recents' if lang != 'fa' else 'اخیر' }}</span></button>
+<div class="nav-title">{{ 'Favorites' if lang != 'fa' else 'موارد دلخواه' }}</div>
+<button type="button" class="nav-item active" data-view="" onclick="openView('',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM6 15h12"/></svg><span>{{ 'My Drive' if lang != 'fa' else 'درایو من' }}</span></button>
+<button type="button" class="nav-item " data-view="documents" onclick="openView('documents',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span>{{ 'Documents' if lang != 'fa' else 'اسناد' }}</span></button>
+<button type="button" class="nav-item extra" data-view="downloads" onclick="openView('downloads',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v8m-3-3l3 3 3-3M12 3a9 9 0 100 18 9 9 0 000-18z"/></svg><span>{{ 'Downloads' if lang != 'fa' else 'دانلودها' }}</span></button>
+<button type="button" class="nav-item " data-view="" onclick="showUpload()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V8m-3 3l3-3 3 3M12 3a9 9 0 100 18 9 9 0 000-18z"/></svg><span>{{ 'Uploads' if lang != 'fa' else 'آپلودها' }}</span></button>
+<div class="nav-title">Telegram</div>
+<button type="button" class="nav-item extra" data-view="encrypted" onclick="openView('encrypted',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 018 0v3M6 11h12v9H6z"/></svg><span>{{ 'Encrypted' if lang != 'fa' else 'رمزشده‌ها' }}</span></button>
+<button type="button" class="nav-item extra gray" data-view="" onclick="showProxy()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18"/></svg><span>{{ 'Proxy' if lang != 'fa' else 'پروکسی' }}</span></button>
+<button type="button" class="nav-item gray" data-view="" onclick="showSettings()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10m4 0h2M4 17h2m4 0h10M16 5v4M8 15v4"/></svg><span>{{ 'Settings' if lang != 'fa' else 'تنظیمات' }}</span></button>
+</aside>
 
   <!-- ==================== Main ==================== -->
   <main class="main">
@@ -142,55 +88,7 @@
   </main>
 
   <!-- ==================== Right Panel ==================== -->
-  <aside class="right-panel">
-
-    <div class="panel-card">
-      <div class="panel-title">{{ t('storage') }}</div>
-      <div class="unlimited-hero">
-        <div class="unlimited-icon"><svg class="icon"><use href="#i-cloud"/></svg></div>
-        <div class="unlimited-text">
-          <div class="unlimited-title">{{ t('unlimited') }}</div>
-          <div class="unlimited-sub">{{ t('unlimited_sub') }}</div>
-        </div>
-      </div>
-      <div class="storage-meta">
-        <div class="storage-meta-row">
-          <span>{{ t('stat_files') }}</span>
-          <strong>{{ stats.count }}</strong>
-        </div>
-        <div class="storage-meta-row">
-          <span>{{ t('used') }}</span>
-          <strong>{{ stats.total_size }}</strong>
-        </div>
-      </div>
-    </div>
-
-    <div class="panel-card">
-      <div class="panel-title">{{ t('quick_actions') }}</div>
-      <div class="quick-actions">
-        <button class="quick-btn" onclick="showUpload()">
-          <span class="quick-icon"><svg class="icon"><use href="#i-upload"/></svg></span>
-          <span>{{ t('upload_file') }}</span>
-        </button>
-        <button class="quick-btn" onclick="showUpload();setTimeout(function(){document.getElementById('folder-input')&&document.getElementById('folder-input').click()},300)">
-          <span class="quick-icon"><svg class="icon"><use href="#i-folder"/></svg></span>
-          <span>{{ t('upload_folder') }}</span>
-        </button>
-        <button class="quick-btn" onclick="newFolder()">
-          <span class="quick-icon"><svg class="icon"><use href="#i-plus"/></svg></span>
-          <span>{{ t('new_folder') }}</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="panel-card recent-panel">
-      <div class="panel-title">{{ t('recent_activity') }}</div>
-      <div class="recent-list" id="recent-list">
-        <div class="muted" style="font-size:0.85rem;text-align:center;padding:16px;">—</div>
-      </div>
-    </div>
-
-  </aside>
+  
 </div>
 
 {# ===== Modals (داخل هر صفحه تعریف می‌شن) ===== #}
@@ -203,5 +101,6 @@
   window.LANG = "{{ lang }}";
 </script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/finder.js') }}"></script>
 </body>
 </html>
