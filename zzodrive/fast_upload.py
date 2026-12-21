@@ -8,6 +8,7 @@ Features:
 """
 import asyncio
 import hashlib
+import json
 import math
 import os
 import time
@@ -16,6 +17,8 @@ from pathlib import Path
 from telethon.errors import FloodWaitError
 from telethon.tl.functions.upload import SaveFilePartRequest, SaveBigFilePartRequest
 from telethon.tl.types import InputFileBig, InputFile
+
+from . import config
 
 MAX_CHUNK = 512 * 1024           # 512 KiB per part
 BIG_FILE_THRESHOLD = 10 * 1024 * 1024
@@ -32,6 +35,19 @@ async def upload_parallel(client, file_path, progress_cb=None, num_workers=DEFAU
     file_id = int.from_bytes(os.urandom(8), "big", signed=True)
 
     is_big = file_size > BIG_FILE_THRESHOLD
+
+    # Resume: remember which parts of this exact content Telegram already has
+    state, done = None, set()
+    if is_big:
+        state = config.CONFIG_DIR / "resume" / f"{_md5_of_file(file_path)}-{file_size}.json"
+        try:
+            saved = json.loads(state.read_text())
+            if time.time() - saved["at"] < 12 * 3600:
+                file_id, done = saved["file_id"], set(saved["done"])
+        except (OSError, ValueError, KeyError):
+            pass
+        state.parent.mkdir(parents=True, exist_ok=True)
+
     if is_big:
         upload_file = InputFileBig(id=file_id, parts=0, name=file_path.name)
     else:
@@ -58,6 +74,11 @@ async def upload_parallel(client, file_path, progress_cb=None, num_workers=DEFAU
             if not chunk:
                 return
 
+            if part_num in done:
+                async with lock:
+                    uploaded_bytes += len(chunk)
+                return
+
             attempt = 0
             while True:
                 attempt += 1
@@ -79,6 +100,9 @@ async def upload_parallel(client, file_path, progress_cb=None, num_workers=DEFAU
 
                     async with lock:
                         uploaded_bytes += len(chunk)
+                        if state:
+                            done.add(part_num)
+                            state.write_text(json.dumps({"file_id": file_id, "done": sorted(done), "at": time.time()}))
                         if progress_cb:
                             try:
                                 progress_cb(done=uploaded_bytes, total=file_size)
@@ -109,6 +133,9 @@ async def upload_parallel(client, file_path, progress_cb=None, num_workers=DEFAU
             f"First: part {first[0]}: {first[1]}"
         )
 
+    # all parts sent; if Telegram rejects them later, the next try starts fresh
+    if state:
+        state.unlink(missing_ok=True)
     upload_file.parts = total_parts
     return upload_file
 

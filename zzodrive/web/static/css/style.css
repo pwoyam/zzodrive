@@ -253,5 +253,22 @@ a.nav-item{color:var(--tx);text-decoration:none}
 .breadcrumb svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .breadcrumb a svg{color:var(--blue)}.bc-sep{display:flex;opacity:.45}
 .dropzone.settings-card{text-align:center;border:1.5px dashed var(--mu);padding:22px;cursor:pointer}
-.tile .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:5px}
 #preview-tools{display:flex;gap:6px;margin-inline-start:auto;margin-inline-end:10px}
+
+/* ---------- phones and touch ---------- */
+@media(hover:none){
+  .tile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  .menu button{min-height:44px}
+  input,select,textarea{font-size:16px!important}
+  #folder-input~button{display:none}
+}
+@media(max-width:720px){
+  .modal{align-items:flex-end;padding:0}
+  .modal .modal-content{width:100%;max-width:100%;max-height:90dvh;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom);animation:sheet .25s cubic-bezier(.2,.8,.2,1)}
+  .sidebar{margin-bottom:calc(8px + env(safe-area-inset-bottom))}
+  .main{padding-top:env(safe-area-inset-top)}
+  .selection-bar{padding:0 12px}
+  .menu{max-height:70dvh;overflow:auto}
+}
+@keyframes sheet{from{transform:translateY(40px);opacity:0}}

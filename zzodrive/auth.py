@@ -62,7 +62,7 @@ def check_auth():
 
     # HTML page for browser
     html = f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>zzoDrive — Access</title>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>zzoDrive — Access</title>
 <style>
 body {{ font-family: -apple-system, sans-serif; background:#f7f8fa; display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; }}
 .box {{ background:#fff; border-radius:12px; padding:32px; max-width:420px; width:100%; box-shadow:0 10px 30px rgba(0,0,0,.1); }}

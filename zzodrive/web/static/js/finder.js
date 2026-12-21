@@ -44,10 +44,9 @@ function showMenu(pos, items) {
   document.querySelector(".menu")?.remove();
   const m = document.createElement("div");
   m.className = "menu";
-  for (const [label, run, color] of items) {
+  for (const [label, run] of items) {
     const b = document.createElement("button");
-    b.textContent = label;
-    if (color) b.style.boxShadow = `inset 4px 0 0 ${color}`; b.onclick = () => { m.remove(); run(); };
+    b.textContent = label; b.onclick = () => { m.remove(); run(); };
     m.append(b);
   }
   document.body.append(m);
@@ -60,7 +59,7 @@ function moreMenu(e) {
   e.stopPropagation();
   const sorts = [...document.querySelectorAll("#sort-select option")].map(o => [o.textContent, () => { o.parentNode.value = o.value; loadFiles($("#search")?.value || ""); }]);
   const views = matchMedia("(max-width: 720px)").matches ? [...document.querySelectorAll(".nav-item.extra[data-view]")].map(n => [n.textContent.trim(), () => openView(n.dataset.view, n)]) : [];
-  showMenu(e, [...views, ...sorts, [tr("Setup", "راه‌اندازی"), () => (location.href = "/setup")], [tr("About", "درباره"), showAbout]]);
+  showMenu(e, [...views, ...(views.length ? [[tr("Proxy", "پروکسی"), showProxy]] : []), ...sorts, [tr("Setup", "راه‌اندازی"), () => (location.href = "/setup")], [tr("About", "درباره"), showAbout]]);
 }
 renderFiles = function (files, folderItems) {
   const box = document.getElementById("files-container");
@@ -81,12 +80,9 @@ renderFiles = function (files, folderItems) {
     const menu = [[tr("Open", "باز کردن"), open], [tr("Download", "دانلود"), download],
       [tr("Select", "انتخاب"), () => pick(f.id)],
       [tr("Move to…", "انتقال به…"), () => { if (!selectedFiles.has(f.id)) { selectedFiles.clear(); selectedFiles.add(f.id); paintSelection(); } bulkMove(); }],
-      [tr("Delete", "حذف"), () => deleteFile(f.id)],
-      ...LABELS.map(([c, en, fa]) => [tr(en, fa), () => setLabel(f.id, c), c])];
+      [tr("Delete", "حذف"), () => deleteFile(f.id)]];
     const el = tile(fileSvg(f.name), f.name, () => open(), open, menu, f.id);
     el.draggable = true;
-    const color = labels()[f.id];
-    if (color) el.querySelector(".label").insertAdjacentHTML("afterbegin", `<i class="dot" style="background:${escapeHtml(color)}"></i>`);
     box.append(el);
   }
   paintSelection();
@@ -122,16 +118,7 @@ function openView(name, el) {
 }
 updateNav();
 
-// ---------- color labels (stored in this browser) ----------
 var shownFiles = [];
-var LABELS = [["#ff453a","Red","قرمز"],["#ff9f0a","Orange","نارنجی"],["#30d158","Green","سبز"],["#0a84ff","Blue","آبی"],["","No label","بدون برچسب"]];
-function labels() { try { return JSON.parse(localStorage.getItem("labels") || "{}"); } catch { return {}; } }
-function setLabel(id, color) {
-  const all = labels();
-  color ? (all[id] = color) : delete all[id];
-  try { localStorage.setItem("labels", JSON.stringify(all)); } catch {}
-  renderFiles(shownFiles, [...document.querySelectorAll(".tile[data-folder]")].map(t => ({ path: t.dataset.folder, name: t.title })));
-}
 
 // ---------- drag files onto folders or the path bar ----------
 let dragId = null;

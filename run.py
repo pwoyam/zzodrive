@@ -56,7 +56,8 @@ from zzodrive.web.app import app  # noqa: E402
 
 # Default: bind to localhost only (secure).
 # Set ZZODRIVE_LAN=1 to allow LAN access (a token will be required).
-LAN_MODE = os.environ.get("ZZODRIVE_LAN", "").lower() in ("1", "true", "yes")
+MOBILE_FLAG = "--mobile" in sys.argv
+LAN_MODE = MOBILE_FLAG or os.environ.get("ZZODRIVE_LAN", "").lower() in ("1", "true", "yes")
 HOST = "0.0.0.0" if LAN_MODE else "127.0.0.1"
 
 
@@ -142,7 +143,7 @@ def main():
             from waitress import serve
             serve(
                 app, host=HOST, port=PORT,
-                threads=4,
+                threads=8,  # a phone streaming video must not block the UI
                 max_request_body_size=20 * 1024 * 1024 * 1024,  # 20 GiB — allow large chunked uploads; disk space should be verified before upload
             )
         except ImportError:
