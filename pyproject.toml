@@ -35,3 +35,7 @@ py-modules = ["run"]
 
 [tool.setuptools.package-data]
 "zzodrive.web" = ["templates/*.html", "static/**/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

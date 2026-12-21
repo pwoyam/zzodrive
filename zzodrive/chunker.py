@@ -52,12 +52,16 @@ def merge_files(chunk_paths, output_path):
 
 
 def is_chunk_name(name):
-    """Check if a filename looks like a chunk part."""
+    """Check if a filename looks like a chunk part.
+
+    Only accepts names where the part after the last `.part` is purely digits
+    (i.e., `.partNNN` is at the end of the name). Rejects e.g.
+    `file.part001.txt` where `.txt` follows — that is a real file, not a chunk.
+    """
     if ".part" not in name:
         return False
     tail = name.rsplit(".part", 1)[-1]
-    head = tail.split(".")[0]
-    return head.isdigit()
+    return bool(tail) and tail.isdigit()
 
 
 def original_name(chunk_name):

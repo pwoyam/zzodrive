@@ -48,3 +48,11 @@ def test_extract_not_part():
     info = sync_watcher._extract_file_info(msg)
     assert info is not None
     assert info["name"] == "notes.part.txt"
+
+
+def test_extract_not_part_with_digits_and_ext():
+    """A real file named `file.part001.txt` must NOT be treated as a chunk."""
+    msg = _make_msg(1, "report.part001.txt")
+    info = sync_watcher._extract_file_info(msg)
+    assert info is not None
+    assert info["name"] == "report.part001.txt"

@@ -8,7 +8,7 @@ import time
 
 from telethon import events
 
-from . import config, index, client_manager
+from . import config, index, client_manager, chunker
 
 
 _event_handler = None
@@ -29,12 +29,11 @@ def _extract_file_info(msg):
 
     # Skip chunk files — the upload path indexes them with proper `chunks`
     # metadata. Indexing a chunk here would create a fake "file" entry per
-    # part (audit bug #7).
-    if ".part" in name:
-        part_suffix = name.rsplit(".part", 1)[-1].split(".")[0]
-        if part_suffix.isdigit():
-            print(f"[sync] skipping chunk file: {name}")
-            return None
+    # part (audit bug #7). Use chunker.is_chunk_name so the rule is defined
+    # in exactly one place (DRY) and stays consistent with chunk creation.
+    if chunker.is_chunk_name(name):
+        print(f"[sync] skipping chunk file: {name}")
+        return None
 
     remote_path = name
     if msg.message and msg.message.startswith("zzodrive:"):
