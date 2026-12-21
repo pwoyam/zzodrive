@@ -1484,29 +1484,6 @@ function initPowerSave() {
 }
 
 // ============================================================
-// Clear cache
-// ============================================================
-async function clearCache() {
-  const btn = document.getElementById("cache-clear-btn");
-  const status = document.getElementById("cache-status");
-  if (btn) { btn.disabled = true; btn.style.opacity = "0.6"; }
-  if (status) status.textContent = I18N.cache_clearing || "Clearing...";
-
-  try {
-    const res = await fetch("/api/cache/clear", { method: "POST" });
-    const data = await res.json();
-    if (!data.ok) throw new Error(data.error || "failed");
-    if (status) status.textContent = (I18N.cache_cleared || "Freed") + ": " + data.freed_human;
-    toast((I18N.cache_cleared || "Cache cleared") + " — " + data.freed_human, "success");
-  } catch (e) {
-    if (status) status.textContent = "";
-    toast("Error: " + e.message, "error");
-  } finally {
-    if (btn) { btn.disabled = false; btn.style.opacity = "1"; }
-  }
-}
-
-// ============================================================
 // Saved proxies (multi-proxy manager)
 // ============================================================
 

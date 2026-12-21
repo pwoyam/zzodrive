@@ -12,7 +12,7 @@ from flask import (
     stream_with_context,
 )
 
-from .. import config, index, telegram_client, progress, about, folders, auth, client_manager, proxies, cache as cache_module
+from .. import config, index, telegram_client, progress, about, folders, auth, client_manager, proxies
 from .. import i18n
 
 
@@ -1172,38 +1172,6 @@ def api_lan_enable():
     return jsonify({"ok": True, "token": token})
 
 
-@app.route("/api/cache/info")
-def api_cache_info():
-    """Return cache info."""
-    info = cache_module.cache.info()
-
-    def _hs(n):
-        for u in ["B", "KB", "MB", "GB", "TB"]:
-            if n < 1024:
-                return f"{n:.1f} {u}"
-            n /= 1024
-        return f"{n:.1f} PB"
-
-    info["total_size_human"] = _hs(info["total_size"])
-    info["max_size_human"] = _hs(info["max_size"])
-    return jsonify(info)
-
-
-@app.route("/api/lru/clear", methods=["POST"])
-def api_lru_clear():
-    """Clear all cached files (LRU cache)."""
-    count, size = cache_module.cache.clear()
-    def _hs(n):
-        for u in ["B", "KB", "MB", "GB", "TB"]:
-            if n < 1024:
-                return f"{n:.1f} {u}"
-            n /= 1024
-        return f"{n:.1f} PB"
-    return jsonify({
-        "ok": True,
-        "removed": count,
-        "freed_human": _hs(size),
-    })
 
 
 @app.route("/api/reset", methods=["POST"])
