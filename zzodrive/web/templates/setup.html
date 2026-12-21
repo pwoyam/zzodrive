@@ -1,7 +1,11 @@
 <!DOCTYPE html>
 <html lang="{{ lang }}" dir="ltr">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>zzoDrive</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"><script>
+try { var m = localStorage.getItem("zzodrive_theme") || "auto";
+  if (m === "auto") m = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", m); } catch (e) {}
+</script></head>
 <body><div class="layout setup"><form class="setup-card" method="post" action="{{ url_for('setup') }}">
 <div class="folder-art" aria-hidden="true"></div>
 <h1>{{ 'Set up zzoDrive' if lang != 'fa' else 'راه‌اندازی zzoDrive' }}</h1>

@@ -428,13 +428,17 @@ def api_files():
     view = request.args.get("view", "")
     if view:
         docs = (".pdf", ".doc", ".docx", ".txt", ".md", ".xls", ".xlsx", ".csv", ".ppt", ".pptx")
-        ids = set(request.args.get("ids", "").split(","))
+        kinds = {
+            "documents": docs,
+            "images": (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg", ".heic"),
+            "videos": (".mp4", ".mkv", ".mov", ".webm", ".m4v", ".avi"),
+            "music": (".mp3", ".m4a", ".ogg", ".wav", ".opus", ".flac", ".aac"),
+            "archives": (".zip", ".rar", ".7z", ".tar", ".gz"),
+        }
         keep = {
             "recent": lambda f: True,
-            "documents": lambda f: f["name"].lower().endswith(docs),
-            "downloads": lambda f: str(f["msg_id"]) in ids,
             "encrypted": lambda f: f.get("encrypted"),
-        }.get(view, lambda f: False)
+        }.get(view, lambda f: f["name"].lower().endswith(kinds.get(view, ())))
         files = [f for f in all_files if keep(f) and q in f["name"].lower()]
         scoped_folders = []
     elif q:

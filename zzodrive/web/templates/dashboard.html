@@ -13,6 +13,16 @@
 </header>
 <nav id="breadcrumb" class="breadcrumb"></nav>
 
+  <div id="selection-bar" class="selection-bar" style="display:none">
+    <span><b id="selected-count">0</b> {{ 'selected' if lang != 'fa' else 'انتخاب شده' }}</span>
+    <div class="selection-actions">
+      <button type="button" class="btn btn-ghost" onclick="bulkDownload()">{{ 'Download' if lang != 'fa' else 'دانلود' }}</button>
+      <button type="button" class="btn btn-ghost" onclick="bulkMove()">{{ 'Move' if lang != 'fa' else 'انتقال' }}</button>
+      <button type="button" class="btn btn-ghost" onclick="bulkDelete()">{{ 'Delete' if lang != 'fa' else 'حذف' }}</button>
+      <button type="button" class="btn btn-ghost" onclick="clearSelection()">{{ 'Cancel' if lang != 'fa' else 'لغو' }}</button>
+    </div>
+  </div>
+
   <!-- Files -->
   <div id="files-container" class="files-container">
     <div class="loading">
@@ -31,45 +41,23 @@
 
 <!-- Upload Modal -->
 <div id="upload-modal" class="modal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h2><svg class="icon"><use href="#i-upload-cloud"/></svg> {{ t('upload_title') }}</h2>
-      <button class="modal-close" onclick="closeUpload()">×</button>
+  <div class="modal-content proxy-apple">
+    <button type="button" class="settings-close" onclick="closeUpload()" aria-label="Close">×</button>
+    <header class="proxy-hero"><span class="proxy-hero-icon"><svg class="icon"><use href="#i-upload-cloud"/></svg></span><h2>{{ t('upload_title') }}</h2></header>
+    <div id="dropzone" class="dropzone settings-card">
+      <p><strong>{{ t('drop_title') }}</strong></p><p class="muted">{{ t('drop_sub') }}</p>
+      <input type="file" id="file-input" multiple hidden>
+      <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
+      <button type="button" class="btn btn-ghost" onclick="document.getElementById('folder-input').click()">{{ t('pick_folder') }}</button>
     </div>
-    <div class="modal-body">
-      <div id="dropzone" class="dropzone">
-        <div class="dropzone-icon"><svg class="icon icon-xl"><use href="#i-upload-cloud"/></svg></div>
-        <p><strong>{{ t('drop_title') }}</strong></p>
-        <p class="muted">{{ t('drop_sub') }}</p>
-        <input type="file" id="file-input" multiple hidden>
-        <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
-        <p class="muted" style="margin-top:12px;font-size:0.82rem;">{{ t('drop_or') }}</p>
-        <button type="button" class="btn btn-ghost" onclick="document.getElementById('folder-input').click()">
-          <svg class="icon"><use href="#i-folder"/></svg>
-          {{ t('pick_folder') }}
-        </button>
-      </div>
-
-      <label class="checkbox-row" style="margin-top:14px;">
-        <input type="checkbox" id="encrypt-toggle">
-        <span>🔐 {{ t('encrypt_toggle') }}</span>
-      </label>
-
-      <div id="upload-list" class="upload-list"></div>
-
-      <div id="upload-actions" class="upload-actions" style="display:none;">
-        <button type="button" class="btn btn-ghost" onclick="clearUploadQueue()">
-          <svg class="icon"><use href="#i-trash"/></svg>
-          {{ t('clear_queue') }}
-        </button>
-        <button type="button" class="btn btn-primary" onclick="startUpload()" id="upload-confirm-btn">
-          <svg class="icon"><use href="#i-upload"/></svg>
-          {{ t('upload_confirm') }} (<span id="upload-queue-count">0</span>)
-        </button>
-      </div>
-
-      <div id="upload-status-summary" class="upload-status-summary" style="display:none;"></div>
+    <label class="settings-card switch-row"><span>{{ t('encrypt_toggle') }}</span><input type="checkbox" role="switch" class="switch" id="encrypt-toggle"></label>
+    <div id="upload-list" class="upload-list"></div>
+    <div id="upload-actions" class="upload-actions proxy-buttons" style="display:none">
+      <button type="button" class="btn btn-ghost" onclick="clearUploadQueue()">{{ t('clear_queue') }}</button>
+      <button type="button" class="btn" id="pause-btn" onclick="togglePause(this)" data-pause="{{ 'Pause queue' if lang != 'fa' else 'توقف صف' }}" data-resume="{{ 'Resume' if lang != 'fa' else 'ادامه' }}">{{ 'Pause queue' if lang != 'fa' else 'توقف صف' }}</button>
+      <button type="button" class="btn btn-primary" onclick="startUpload()" id="upload-confirm-btn">{{ t('upload_confirm') }} (<span id="upload-queue-count">0</span>)</button>
     </div>
+    <div id="upload-status-summary" class="upload-status-summary" style="display:none"></div>
   </div>
 </div>
 
@@ -308,58 +296,31 @@
 
 <!-- Proxy Modal -->
 <div id="proxy-modal" class="modal">
-  <div class="modal-content" style="max-width:560px;">
-    <div class="modal-header">
-      <h2><svg class="icon"><use href="#i-globe"/></svg> {{ t('proxy_title') }}</h2>
-      <button class="modal-close" onclick="closeProxy()">×</button>
+  <div class="modal-content proxy-apple">
+    <button type="button" class="settings-close" onclick="closeProxy()" aria-label="Close">×</button>
+    <header class="proxy-hero">
+      <span class="proxy-hero-icon"><svg class="icon"><use href="#i-globe"/></svg></span>
+      <h2>{{ t('proxy_title') }}</h2>
+      <p>{{ t('proxy_enabled_help') }}</p>
+    </header>
+    <label class="settings-card switch-row">
+      <span>{{ t('proxy_enabled') }}</span>
+      <input type="checkbox" role="switch" class="switch" id="proxy-enabled-toggle" onchange="toggleProxyEnabled()">
+    </label>
+    <h3 class="group-title">{{ t('saved_proxies') }}</h3>
+    <div class="settings-card"><div id="proxy-list" class="proxy-list"><div class="loading-small">{{ t('loading') }}</div></div></div>
+    <h3 class="group-title">{{ t('add_proxy') }}</h3>
+    <div class="settings-card">
+      <input type="text" id="new-proxy-name" placeholder="{{ t('proxy_name_placeholder') }}">
+      <input type="text" id="new-proxy-url" placeholder="tg://proxy?server=...&port=...&secret=..." dir="ltr">
+      <div class="proxy-buttons">
+        <button type="button" class="btn btn-ghost" onclick="testCurrentProxyInput()">{{ t('btn_test') }}</button>
+        <button type="button" class="btn btn-primary" onclick="addProxy()">{{ t('proxy_add_btn') }}</button>
+      </div>
     </div>
-    <div class="modal-body">
-
-      <!-- Toggle for all proxies -->
-      <div class="settings-section">
-        <label class="checkbox-row">
-          <input type="checkbox" id="proxy-enabled-toggle" onchange="toggleProxyEnabled()">
-          <span style="font-weight:600;">{{ t('proxy_enabled') }}</span>
-        </label>
-        <p class="muted" style="margin-top:6px;font-size:0.82rem;">{{ t('proxy_enabled_help') }}</p>
-      </div>
-
-      <!-- Saved proxies list -->
-      <div class="settings-section">
-        <h3>{{ t('saved_proxies') }}</h3>
-        <div id="proxy-list" class="proxy-list">
-          <div class="loading-small">{{ t('loading') }}</div>
-        </div>
-      </div>
-
-      <!-- Add new proxy -->
-      <div class="settings-section">
-        <h3>{{ t('add_proxy') }}</h3>
-        <input type="text" id="new-proxy-name" placeholder="{{ t('proxy_name_placeholder') }}" style="margin-bottom:8px;">
-        <input type="text" id="new-proxy-url" placeholder="tg://proxy?server=...&port=...&secret=..." dir="ltr" style="margin-bottom:10px;">
-        <div class="row">
-          <button class="btn btn-primary" onclick="addProxy()">
-            <svg class="icon"><use href="#i-plus"/></svg>
-            {{ t('proxy_add_btn') }}
-          </button>
-          <button class="btn btn-ghost" onclick="testCurrentProxyInput()">
-            <svg class="icon"><use href="#i-refresh"/></svg>
-            {{ t('btn_test') }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Help -->
-      <div class="settings-section">
-        <h3>{{ t('proxy_help_title') }}</h3>
-        <ul style="line-height:1.9;font-size:0.85rem;color:var(--text-muted);padding-inline-start:18px;">
-          <li><b>MTProxy:</b> <code>tg://proxy?server=...&port=...&secret=...</code></li>
-          <li><b>SOCKS5:</b> <code>socks5://127.0.0.1:1080</code></li>
-          <li><b>HTTP:</b> <code>http://127.0.0.1:8080</code></li>
-        </ul>
-      </div>
-
-    </div>
+    <details class="settings-card"><summary>{{ t('proxy_help_title') }}</summary>
+      <p dir="ltr"><code>tg://proxy?server=…&amp;port=…&amp;secret=…</code><br><code>socks5://127.0.0.1:1080</code><br><code>http://127.0.0.1:8080</code></p>
+    </details>
   </div>
 </div>
 

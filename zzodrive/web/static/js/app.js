@@ -26,10 +26,6 @@ function closeUpload() {
     if (summary) summary.style.display = "none";
   }
 }
-function showSettings() {
-  loadSettings();
-  $("#settings-modal")?.classList.add("open");
-}
 function closeSettings() {
   $("#settings-modal")?.classList.remove("open");
 }
@@ -61,7 +57,7 @@ async function loadFiles(q = "") {
       `).join("")}
     </div>
   `;
-  container.innerHTML = skeletonHTML;
+  if (!container.querySelector(".tile")) container.innerHTML = skeletonHTML;
 
   const searchInput = $("#search");
   const query = q || (searchInput ? searchInput.value : "");
@@ -80,7 +76,7 @@ async function loadFiles(q = "") {
     updateBackButton();
     renderFiles(data.files, data.folders || []);
   } catch (e) {
-    container.innerHTML = `<div class="empty">❌ ${e.message}</div>`;
+    container.innerHTML = `<div class="empty">${e.message}</div>`;
   }
 }
 
@@ -88,12 +84,13 @@ async function loadFiles(q = "") {
 function renderBreadcrumb(folder) {
   const el = document.getElementById("breadcrumb");
   if (!el) return;
-  const parts = folder ? folder.split("/") : [];
-  let html = `<a href="#" data-folder="">🏠 ${I18N.home || "Home"}</a>`;
+  const svg = d => `<svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const crumb = (path, label, d) => `<a href="#" data-folder="${escapeHtml(path)}">${svg(d)}<bdi>${escapeHtml(label)}</bdi></a>`;
+  let html = crumb("", I18N.home || "Home", "M4 11l8-7 8 7v9H4zM10 20v-6h4v6");
   let path = "";
-  for (const p of parts) {
-    path = path ? (path + "/" + p) : p;
-    html += ` <span class="bc-sep">/</span> <a href="#" data-folder="${escapeHtml(path)}">${escapeHtml(p)}</a>`;
+  for (const p of folder ? folder.split("/") : []) {
+    path = path ? path + "/" + p : p;
+    html += `<span class="bc-sep">${svg("M9 6l6 6-6 6")}</span>` + crumb(path, p, "M3 6h6l2 2h10v11H3z");
   }
   el.innerHTML = html;
   el.querySelectorAll("a[data-folder]").forEach(a => {
@@ -178,7 +175,7 @@ function renderFiles(files, folderItems) {
   folderItems = folderItems || [];
 
   if (!files.length && !folderItems.length) {
-    container.innerHTML = `<div class="empty">📂 ${I18N.no_files || "No files yet"}</div>`;
+    container.innerHTML = `<div class="empty">${I18N.no_files || "No files yet"}</div>`;
     return;
   }
 
@@ -187,9 +184,9 @@ function renderFiles(files, folderItems) {
     <div id="selection-bar" class="selection-bar" style="display:none;">
       <div><strong id="selected-count">0</strong> ${I18N.selected || "selected"}</div>
       <div class="selection-actions">
-        <button class="btn btn-glass" onclick="bulkDownload()">⬇️ ${I18N.download_all || "Download"}</button>
-        <button class="btn btn-glass" onclick="bulkMove()">📁 ${I18N.move || "Move"}</button>
-        <button class="btn btn-danger" onclick="bulkDelete()">🗑️ ${I18N.delete_all || "Delete"}</button>
+        <button class="btn btn-glass" onclick="bulkDownload()">${I18N.download_all || "Download"}</button>
+        <button class="btn btn-glass" onclick="bulkMove()">${I18N.move || "Move"}</button>
+        <button class="btn btn-danger" onclick="bulkDelete()">${I18N.delete_all || "Delete"}</button>
         <button class="btn btn-ghost" onclick="clearSelection()">${I18N.clear || "Clear"}</button>
       </div>
     </div>`;
@@ -246,7 +243,7 @@ function renderFiles(files, folderItems) {
     const iconName = iconFor(f.name);
     const cls = pickIconClass(f.name);
     const dateStr = f.uploaded_at ? new Date(f.uploaded_at * 1000).toLocaleDateString() : "—";
-    const encBadge = f.encrypted ? `<span class="file-enc-badge">🔐 ${I18N.encrypted_badge || "Encrypted"}</span>` : "";
+    const encBadge = f.encrypted ? `<span class="file-enc-badge">${I18N.encrypted_badge || "Encrypted"}</span>` : "";
     return `
       <div class="file-row">
         <label class="file-checkbox">
@@ -606,12 +603,20 @@ function renderUploadQueue() {
 }
 
 
+let uploadPaused = false;
+function togglePause(btn) {
+  uploadPaused = !uploadPaused;
+  btn.textContent = uploadPaused ? btn.dataset.resume : btn.dataset.pause;
+}
+
 async function uploadAll() {
   const enc = $("#encrypt-toggle")?.checked ? "1" : "0";
   const items = [...document.querySelectorAll(".upload-item")];
 
   for (let i = 0; i < uploadQueue.length; i++) {
     const item = uploadQueue[i];
+    // pause takes effect between files
+    while (uploadPaused) await new Promise(r => setTimeout(r, 300));
     const file = item.file || item;
     const relPath = item.path || file.name || "unnamed";
 
@@ -620,7 +625,7 @@ async function uploadAll() {
       console.error("[zzoDrive] Skipping invalid upload item:", item);
       const el = items[i];
       const status = el?.querySelector(".status");
-      if (status) { status.textContent = "✗ invalid file"; status.className = "status err"; }
+      if (status) { status.textContent = "invalid file"; status.className = "status err"; }
       continue;
     }
 
@@ -657,10 +662,10 @@ async function uploadAll() {
               clearInterval(timer);
               if (status) {
                 if (p.status === "done") {
-                  status.textContent = "✓ " + I18N.status_done;
+                  status.textContent = "" + I18N.status_done;
                   status.className = "status ok";
                 } else {
-                  status.textContent = "✗ " + (p.error || I18N.status_failed);
+                  status.textContent = "" + (p.error || I18N.status_failed);
                   status.className = "status err";
                 }
               }
@@ -671,7 +676,7 @@ async function uploadAll() {
         }, 400);
       });
     } catch (e) {
-      if (status) { status.textContent = "✗ " + e.message; status.className = "status err"; }
+      if (status) { status.textContent = "" + e.message; status.className = "status err"; }
     }
   }
 
@@ -729,7 +734,7 @@ async function startUpload() {
 
   // summary
   if (summary) {
-    summary.textContent = `✅ ${I18N.toast_upload_done || "Upload complete"}`;
+    summary.textContent = `${I18N.toast_upload_done || "Upload complete"}`;
     summary.className = "upload-status-summary success";
     summary.style.display = "block";
   }
@@ -776,7 +781,6 @@ function goBack() {
 
 // ---------- Init ----------
 document.addEventListener("DOMContentLoaded", () => {
-  initPowerSave();
   initUpload();
 
   const search = $("#search");
@@ -839,8 +843,7 @@ function canPreview(name) {
   const n = (name || "").toLowerCase();
   return (
     n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png") ||
-    n.endsWith(".gif") || n.endsWith(".webp") || n.endsWith(".bmp") ||
-    n.endsWith(".svg") || n.endsWith(".mp4") || n.endsWith(".webm") ||
+    n.endsWith(".gif") || n.endsWith(".webp") || n.endsWith(".bmp") || n.endsWith(".mp4") || n.endsWith(".webm") ||
     n.endsWith(".mp3") || n.endsWith(".ogg") || n.endsWith(".wav") ||
     n.endsWith(".pdf")
   );
@@ -857,7 +860,7 @@ function showPreview(msgId, name) {
   const n = (name || "").toLowerCase();
   const isVideo = /\.(mp4|webm|mkv|mov|m4v)$/.test(n);
   const isAudio = /\.(mp3|m4a|ogg|wav|opus)$/.test(n);
-  const isImage = /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/.test(n);
+  const isImage = /\.(jpg|jpeg|png|gif|webp|bmp)$/.test(n);
   const isPdf = /\.pdf$/.test(n);
 
   content.innerHTML = `
@@ -926,7 +929,7 @@ function updateSelectionBar() {
 
 function clearSelection() {
   selectedFiles.clear();
-  document.querySelectorAll(".file-checkbox input").forEach(cb => cb.checked = false);
+  document.querySelectorAll(".tile.sel").forEach(t => t.classList.remove("sel"));
   updateSelectionBar();
 }
 
@@ -987,10 +990,10 @@ function renderMoveFolders(filter) {
   const q = (filter || "").toLowerCase();
 
   const items = [
-    { path: "", label: "🏠 " + (I18N.home || "Home") },
+    { path: "", label: "" + (I18N.home || "Home") },
     ...moveFoldersAll
       .filter(f => !q || f.toLowerCase().includes(q))
-      .map(f => ({ path: f, label: "📁 " + f })),
+      .map(f => ({ path: f, label: "" + f })),
   ];
 
   container.innerHTML = items.map(it => `
@@ -1021,7 +1024,7 @@ async function doMove(dest) {
     });
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || "failed");
-    toast(`📁 ${I18N.moved || "Moved"}: ${data.moved}`, "success");
+    toast(`${I18N.moved || "Moved"}: ${data.moved}`, "success");
     selectedFiles.clear();
     closeMove();
     loadFiles();
@@ -1088,8 +1091,8 @@ async function loadSettings() {
     if (ownerInput) ownerInput.value = data.owner_id || "";
     if (ownerStatus) {
       ownerStatus.textContent = data.owner_id
-        ? "✅ " + data.owner_id
-        : "⚠️ Not set";
+        ? "" + data.owner_id
+        : "Not set";
     }
     const apiIdInput = document.getElementById("api-id-input");
     const apiHashInput = document.getElementById("api-hash-input");
@@ -1098,8 +1101,8 @@ async function loadSettings() {
     if (apiHashInput) apiHashInput.value = data.api_hash || "";
     if (apiStatus) {
       apiStatus.textContent = data.api_id_set
-        ? "✅ Custom API credentials"
-        : "ℹ️ Using default Telegram Desktop key (2040)";
+        ? "Custom API credentials"
+        : "Using default Telegram Desktop key (2040)";
     }
   } catch (e) {
     console.warn("[zzoDrive] loadSettings failed:", e);
@@ -1210,28 +1213,6 @@ async function resetIndex() {
 
 
 // ---------- Proxy ----------
-async function showProxy() {
-  const modal = document.getElementById("proxy-modal");
-  if (!modal) {
-    console.warn("[zzoDrive] proxy-modal not found in DOM");
-    return;
-  }
-  modal.classList.add("open");
-
-  // load current
-  try {
-    const res = await fetch("/api/proxy");
-    const data = await res.json();
-    const currentEl = document.getElementById("proxy-current");
-    const inputEl = document.getElementById("proxy-input");
-    const toggleEl = document.getElementById("proxy-enabled-toggle");
-    if (currentEl) currentEl.textContent = data.proxy || "—";
-    if (inputEl) inputEl.value = data.proxy || "";
-    if (toggleEl) toggleEl.checked = data.enabled !== false;
-  } catch (e) {
-    console.warn("[zzoDrive] showProxy failed:", e);
-  }
-}
 
 function closeProxy() {
   document.getElementById("proxy-modal")?.classList.remove("open");
@@ -1435,7 +1416,7 @@ function maskProxy(url) {
   if (!url || url === "—" || url.length < 20) return url || "—";
   const head = url.slice(0, 20);
   const tail = url.slice(-8);
-  const stars = "★".repeat(Math.min(12, Math.max(4, url.length - 30)));
+  const stars = "•".repeat(Math.min(12, Math.max(4, url.length - 30)));
   return head + "  " + stars + "  " + tail;
 }
 
@@ -1451,47 +1432,11 @@ function copyProxy() {
 }
 
 // Override showProxy to display masked
-async function showProxy() {
-  const modal = document.getElementById("proxy-modal");
-  if (!modal) return;
-  modal.classList.add("open");
-
-  try {
-    const res = await fetch("/api/proxy");
-    const data = await res.json();
-    const currentEl = document.getElementById("proxy-current");
-    const inputEl = document.getElementById("proxy-input");
-    const toggleEl = document.getElementById("proxy-enabled-toggle");
-
-    if (currentEl) {
-      const real = data.proxy || "—";
-      const maskEl = currentEl.querySelector(".proxy-mask");
-      if (maskEl) {
-        maskEl.textContent = maskProxy(real);
-      } else {
-        currentEl.textContent = maskProxy(real);
-      }
-      currentEl.dataset.full = real;
-    }
-    if (inputEl) inputEl.value = data.proxy || "";
-    if (toggleEl) toggleEl.checked = data.enabled !== false;
-  } catch (e) {
-    console.warn("[zzoDrive] showProxy failed:", e);
-  }
-}
 
 // ============================================================
 // Power Save Mode
 // ============================================================
 
-
-function initPowerSave() {
-  let enabled = false;
-  try {
-    enabled = localStorage.getItem(POWER_SAVE_KEY) === "1";
-  } catch (e) { /* ignore */ }
-  applyPowerSave(enabled);
-}
 
 // ============================================================
 // Saved proxies (multi-proxy manager)
@@ -1644,6 +1589,7 @@ let _lastFileSignature = "";
 let _autoRefreshTimer = null;
 
 async function checkForNewFiles() {
+  if (document.hidden) return; // no polling in background tabs
   // don't refresh while user is typing in search
   const searchEl = document.getElementById("search");
   if (searchEl && document.activeElement === searchEl) return;
@@ -1664,7 +1610,7 @@ async function checkForNewFiles() {
         loadFiles(searchEl ? searchEl.value : "");
       }
       if (typeof toast === "function") {
-        toast("📥 New file detected", "success");
+        toast("New file detected", "success");
       }
     }
     _lastFileSignature = sig;
@@ -1704,8 +1650,8 @@ function settingsTab(tab) {
 // ===== Theme (Appearance) =====
 function applyTheme(mode) {
   var html = document.documentElement;
-  if (mode === "auto") html.removeAttribute("data-theme");
-  else html.setAttribute("data-theme", mode);
+  var dark = mode === "dark" || (mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  html.setAttribute("data-theme", dark ? "dark" : "light");
   try { localStorage.setItem("zzodrive_theme", mode); } catch (e) {}
   document.querySelectorAll(".seg-btn[data-theme]").forEach(function (b) {
     b.classList.toggle("active", b.dataset.theme === mode);
@@ -1724,4 +1670,11 @@ document.addEventListener("DOMContentLoaded", function () {
   document.querySelectorAll(".seg-btn[data-theme]").forEach(function (b) {
     b.classList.toggle("active", b.dataset.theme === t);
   });
+});
+
+// follow the system theme live while in auto mode
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
+  var t = "auto";
+  try { t = localStorage.getItem("zzodrive_theme") || "auto"; } catch (e) {}
+  if (t === "auto") applyTheme("auto");
 });

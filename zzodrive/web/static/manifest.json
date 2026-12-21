@@ -1,0 +1,1 @@
+{"name": "zzoDrive", "short_name": "zzoDrive", "start_url": "/dashboard", "display": "standalone", "background_color": "#1e1e1f", "theme_color": "#0a6fe0", "icons": [{"src": "/static/images/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/static/images/icon-512.png", "sizes": "512x512", "type": "image/png"}]}

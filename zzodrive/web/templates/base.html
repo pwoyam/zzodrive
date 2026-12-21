@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{% block title %}zzoDrive{% endblock %}</title>
+<link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/images/icon-192.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,8 +13,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text><symbol id="i-grid" viewBox="0 0 24 24"><rect class="ic" x="4" y="4" width="7" height="7" rx="1.5"/><rect class="ic" x="13" y="4" width="7" height="7" rx="1.5"/><rect class="ic" x="4" y="13" width="7" height="7" rx="1.5"/><rect class="ic" x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
-</svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M4 14q0-8 8-8h24l12 12h40q8 0 8 8v52q0 8-8 8H12q-8 0-8-8z' fill='%2354b4f7'/></svg>">
 <script>
   (function(){
     try {
@@ -32,6 +33,7 @@
       .ic { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     </style>
   </defs>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect class="ic" x="4" y="4" width="7" height="7" rx="1.5"/><rect class="ic" x="13" y="4" width="7" height="7" rx="1.5"/><rect class="ic" x="4" y="13" width="7" height="7" rx="1.5"/><rect class="ic" x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path class="ic" d="M3 9.5 12 3l9 6.5V20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path class="ic" d="M9 22V12h6v10"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path class="ic" d="M12 19V5"/><path class="ic" d="m5 12 7-7 7 7"/></symbol>
   <symbol id="i-upload-cloud" viewBox="0 0 24 24"><path class="ic" d="M20 17.6A4.5 4.5 0 0 0 17 10h-1.3A7 7 0 1 0 4 14.9"/><path class="ic" d="M12 12v9"/><path class="ic" d="m8 16 4-4 4 4"/></symbol>
@@ -76,7 +78,10 @@
 <div class="nav-title">{{ 'Favorites' if lang != 'fa' else 'موارد دلخواه' }}</div>
 <button type="button" class="nav-item active" data-view="" onclick="openView('',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM6 15h12"/></svg><span>{{ 'My Drive' if lang != 'fa' else 'درایو من' }}</span></button>
 <button type="button" class="nav-item" data-view="documents" onclick="openView('documents',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span>{{ 'Documents' if lang != 'fa' else 'اسناد' }}</span></button>
-<button type="button" class="nav-item extra" data-view="downloads" onclick="openView('downloads',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v8m-3-3l3 3 3-3M12 3a9 9 0 100 18 9 9 0 000-18z"/></svg><span>{{ 'Downloads' if lang != 'fa' else 'دانلودها' }}</span></button>
+<button type="button" class="nav-item extra" data-view="images" onclick="openView('images',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01"/></svg><span>{{ 'Photos' if lang != 'fa' else 'عکس‌ها' }}</span></button>
+<button type="button" class="nav-item extra" data-view="videos" onclick="openView('videos',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h13v12H3zM16 10l5-3v10l-5-3"/></svg><span>{{ 'Videos' if lang != 'fa' else 'ویدیوها' }}</span></button>
+<button type="button" class="nav-item extra" data-view="music" onclick="openView('music',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span>{{ 'Music' if lang != 'fa' else 'موسیقی' }}</span></button>
+<button type="button" class="nav-item extra" data-view="archives" onclick="openView('archives',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v4H4zM5 8v12h14V8M10 12h4"/></svg><span>{{ 'Archives' if lang != 'fa' else 'فشرده‌ها' }}</span></button>
 <button type="button" class="nav-item" onclick="showUpload()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V8m-3 3l3-3 3 3M12 3a9 9 0 100 18 9 9 0 000-18z"/></svg><span>{{ 'Uploads' if lang != 'fa' else 'آپلودها' }}</span></button>
 <div class="nav-title">Telegram</div>
 <button type="button" class="nav-item extra" data-view="encrypted" onclick="openView('encrypted',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 018 0v3M6 11h12v9H6z"/></svg><span>{{ 'Encrypted' if lang != 'fa' else 'رمزشده‌ها' }}</span></button>

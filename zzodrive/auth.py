@@ -74,7 +74,7 @@ button:hover {{ background:#3a66e0; }}
 code {{ background:#f3f4f6; padding:2px 6px; border-radius:4px; font-size:0.85rem; word-break:break-all; }}
 </style></head><body>
 <div class="box">
-  <h1>🔐 zzoDrive</h1>
+  <h1>zzoDrive</h1>
   <p>Enter your access token to continue. Your token is in <code>~/.zzodrive/config.env</code>.</p>
   <form method="get" action="{request.path}">
     <input type="password" name="token" placeholder="Access token" autofocus required>
