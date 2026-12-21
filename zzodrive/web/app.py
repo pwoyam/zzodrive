@@ -1187,5 +1187,5 @@ def api_lru_clear():
 @app.route("/api/reset", methods=["POST"])
 def api_reset():
     from .. import index as idx_mod
-    idx_mod.save({"files": []})
+    idx_mod.clear()
     return jsonify({"ok": True})

@@ -145,7 +145,25 @@ def load():
             conn.close()
 
 
+def clear():
+    """Remove all entries. Safe and explicit replacement for save({"files": []})."""
+    with _LOCK:
+        conn = _get_conn()
+        try:
+            conn.execute("DELETE FROM files")
+            conn.commit()
+        finally:
+            conn.close()
+
+
 def save(idx):
+    """DEPRECATED — replace entire table state.
+
+    Only intended for reset/migration. For adding/removing a single file,
+    use add() / remove() / clear() instead. Calling save() concurrently with
+    add() can drop the newly-added row if the caller built `idx` from an
+    older load() snapshot (audit bug #3).
+    """
     with _LOCK:
         conn = _get_conn()
         try:

@@ -27,6 +27,15 @@ def _extract_file_info(msg):
     if not name:
         name = f"file_{msg.id}"
 
+    # Skip chunk files — the upload path indexes them with proper `chunks`
+    # metadata. Indexing a chunk here would create a fake "file" entry per
+    # part (audit bug #7).
+    if ".part" in name:
+        part_suffix = name.rsplit(".part", 1)[-1].split(".")[0]
+        if part_suffix.isdigit():
+            print(f"[sync] skipping chunk file: {name}")
+            return None
+
     remote_path = name
     if msg.message and msg.message.startswith("zzodrive:"):
         remote_path = msg.message[len("zzodrive:"):].strip()
