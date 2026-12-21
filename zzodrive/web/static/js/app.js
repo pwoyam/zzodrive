@@ -89,13 +89,19 @@ function renderBreadcrumb(folder) {
   const el = document.getElementById("breadcrumb");
   if (!el) return;
   const parts = folder ? folder.split("/") : [];
-  let html = `<a href="#" onclick="goToFolder('');return false;">🏠 ${I18N.home || "Home"}</a>`;
+  let html = `<a href="#" data-folder="">🏠 ${I18N.home || "Home"}</a>`;
   let path = "";
   for (const p of parts) {
     path = path ? (path + "/" + p) : p;
-    html += ` <span class="bc-sep">/</span> <a href="#" onclick="goToFolder('${path}');return false;">${escapeHtml(p)}</a>`;
+    html += ` <span class="bc-sep">/</span> <a href="#" data-folder="${escapeHtml(path)}">${escapeHtml(p)}</a>`;
   }
   el.innerHTML = html;
+  el.querySelectorAll("a[data-folder]").forEach(a => {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      goToFolder(a.dataset.folder || "");
+    });
+  });
 }
 
 
@@ -988,10 +994,13 @@ function renderMoveFolders(filter) {
   ];
 
   container.innerHTML = items.map(it => `
-    <div class="move-folder-item" onclick="doMove('${it.path.replace(/'/g, "\\\\'")}')">
+    <div class="move-folder-item" data-path="${escapeHtml(it.path)}">
       ${escapeHtml(it.label)}
     </div>
   `).join("");
+  container.querySelectorAll(".move-folder-item").forEach(div => {
+    div.addEventListener("click", () => doMove(div.dataset.path || ""));
+  });
 }
 
 

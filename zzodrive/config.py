@@ -80,6 +80,40 @@ def get_salt():
     return SALT_FILE.read_bytes()
 
 
+def get_or_create_secret():
+    """Get or create a persistent Flask secret key (32 bytes, stored 0600)."""
+    ensure_dir()
+    secret_file = CONFIG_DIR / "secret.key"
+    if secret_file.exists():
+        val = secret_file.read_text(encoding="utf-8").strip()
+        if val:
+            return val
+    secret = secrets.token_urlsafe(32)
+    secret_file.write_text(secret, encoding="utf-8")
+    try:
+        secret_file.chmod(0o600)
+    except OSError:
+        pass
+    return secret
+
+
+def get_owner_id():
+    """Return the configured owner Telegram user ID as int, or None."""
+    val = get("ZZODRIVE_OWNER_ID")
+    if not val:
+        return None
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return None
+
+
+def is_owner(user_id):
+    """Return True only if user_id matches the configured owner."""
+    owner = get_owner_id()
+    return owner is not None and int(user_id) == owner
+
+
 def is_configured():
     cfg = load()
     return bool(cfg.get("ZZODRIVE_BOT_TOKEN")) and bool(cfg.get("ZZODRIVE_CHANNEL_ID"))

@@ -1,5 +1,6 @@
 """Telegram bot commands for remote control."""
 import asyncio
+import functools
 
 from telethon import events
 
@@ -14,10 +15,34 @@ def _human_size(n):
     return f"{n:.2f} PB"
 
 
+def _owner_only(handler):
+    """Only execute handler if sender is the configured owner.
+
+    - Owner not configured  -> reply with a helpful message (one-time, explains how to fix).
+    - Sender is not owner   -> silent ignore (do not reveal the bot exists).
+    - Sender is owner       -> run handler.
+    """
+    @functools.wraps(handler)
+    async def wrapper(event):
+        owner_id = config.get_owner_id()
+        if owner_id is None:
+            await event.reply(
+                "⚠️ Owner not configured.\n"
+                "Open zzoDrive → Settings → Bot Owner ID "
+                "and set your Telegram numeric user ID (get it from @userinfobot)."
+            )
+            return
+        if event.sender_id != owner_id:
+            return
+        await handler(event)
+    return wrapper
+
+
 def register(client):
     """Register bot command handlers on the client."""
 
     @client.on(events.NewMessage(pattern=r"^/start$"))
+    @_owner_only
     async def _start(event):
         await event.reply(
             "🚀 **zzoDrive Bot**\n\n"
@@ -31,13 +56,17 @@ def register(client):
         )
 
     @client.on(events.NewMessage(pattern=r"^/help$"))
+    @_owner_only
     async def _help(event):
-        await _start(event)
+        await event.reply(
+            "🚀 **zzoDrive Bot**\n\n"
+            "`/stats` `/list` `/search <q>` `/get <id>` `/sync`"
+        )
 
     @client.on(events.NewMessage(pattern=r"^/stats$"))
+    @_owner_only
     async def _stats(event):
         s = index.stats()
-        # count chunked files
         files = index.all_files()
         chunked = sum(1 for f in files if f.get("chunks"))
         await event.reply(
@@ -49,6 +78,7 @@ def register(client):
         )
 
     @client.on(events.NewMessage(pattern=r"^/list(?:\s+(\d+))?$"))
+    @_owner_only
     async def _list(event):
         n = int(event.pattern_match.group(1) or 15)
         n = min(n, 50)
@@ -64,6 +94,7 @@ def register(client):
         await event.reply("\n".join(lines))
 
     @client.on(events.NewMessage(pattern=r"^/search\s+(.+)$"))
+    @_owner_only
     async def _search(event):
         q = event.pattern_match.group(1).strip()
         if not q:
@@ -83,6 +114,7 @@ def register(client):
         await event.reply("\n".join(lines))
 
     @client.on(events.NewMessage(pattern=r"^/get\s+(\d+)$"))
+    @_owner_only
     async def _get(event):
         msg_id = int(event.pattern_match.group(1))
         entry = index.find(msg_id)
@@ -90,7 +122,6 @@ def register(client):
             await event.reply(f"❌ No file with ID `{msg_id}`")
             return
 
-        # Chunked file → send all chunks? For now, only single-file
         if entry.get("chunks"):
             await event.reply(
                 f"📦 **{entry['name']}** is chunked ({len(entry['chunks'])} parts).\n"
@@ -110,9 +141,11 @@ def register(client):
             await event.reply(f"❌ Error: {e}")
 
     @client.on(events.NewMessage(pattern=r"^/sync$"))
+    @_owner_only
     async def _sync(event):
         await event.reply("🔄 Syncing...")
-        added = await asyncio.get_event_loop().run_in_executor(None, sync_watcher.sync_now)
+        loop = asyncio.get_running_loop()
+        added = await loop.run_in_executor(None, sync_watcher.sync_now)
         await event.reply(f"✅ Sync complete. Added **{added}** new file(s).")
 
-    print("[bot] Command handlers registered")
+    print("[bot] Command handlers registered (owner-only)")

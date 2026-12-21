@@ -31,6 +31,10 @@ def check_auth():
     if not is_lan_mode():
         return None
 
+    # Localhost is always allowed (owner's own computer) — v2.0.1
+    if request.remote_addr in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+        return None
+
     token = config.get("ZZODRIVE_ACCESS_TOKEN")
 
     # 1) check cookie

@@ -54,10 +54,13 @@ def _safe_filename(name):
 
 app = Flask(__name__)
 
+# Install LAN auth middleware (v2.0.1 security fix)
+auth.install_middleware(app)
+
 
 # Cache finished downloads: task_id -> local temp file path
 _download_cache = {}
-app.secret_key = config.get("ZZODRIVE_SECRET") or "zzodrive-secret-key-change-me"
+app.secret_key = config.get("ZZODRIVE_SECRET") or config.get_or_create_secret()
 
 
 def human_size(n):
