@@ -1483,34 +1483,7 @@ async function showProxy() {
 // ============================================================
 // Power Save Mode
 // ============================================================
-const POWER_SAVE_KEY = "zzodrive_power_save";
 
-function applyPowerSave(enabled) {
-  if (enabled) {
-    document.body.classList.add("power-save");
-  } else {
-    document.body.classList.remove("power-save");
-  }
-  // update status badge
-  const status = document.getElementById("power-save-status");
-  if (status) {
-    status.textContent = enabled ? "ON" : "OFF";
-    status.className = "power-save-status " + (enabled ? "on" : "off");
-  }
-  // update checkbox
-  const toggle = document.getElementById("power-save-toggle");
-  if (toggle) toggle.checked = enabled;
-}
-
-function togglePowerSave() {
-  const toggle = document.getElementById("power-save-toggle");
-  const enabled = toggle ? toggle.checked : false;
-  try {
-    localStorage.setItem(POWER_SAVE_KEY, enabled ? "1" : "0");
-  } catch (e) { /* ignore */ }
-  applyPowerSave(enabled);
-  toast(enabled ? (I18N.power_save_on || "Power save ON") : (I18N.power_save_off || "Power save OFF"), "success");
-}
 
 function initPowerSave() {
   let enabled = false;
@@ -1717,3 +1690,38 @@ if (document.readyState === "loading") {
 } else {
   setTimeout(startAutoRefresh, 1500);
 }
+
+// ===== Apple-style settings tabs =====
+function settingsTab(tab) {
+  document.querySelectorAll('.settings-tab').forEach(function (t) {
+    t.classList.toggle('active', t.dataset.tab === tab);
+  });
+  document.querySelectorAll('.settings-pane').forEach(function (p) {
+    p.classList.toggle('active', p.dataset.pane === tab);
+  });
+}
+
+// ===== Theme (Appearance) =====
+function applyTheme(mode) {
+  var html = document.documentElement;
+  if (mode === "auto") html.removeAttribute("data-theme");
+  else html.setAttribute("data-theme", mode);
+  try { localStorage.setItem("zzodrive_theme", mode); } catch (e) {}
+  document.querySelectorAll(".seg-btn[data-theme]").forEach(function (b) {
+    b.classList.toggle("active", b.dataset.theme === mode);
+  });
+}
+function setTheme(mode) {
+  applyTheme(mode);
+  var label = mode === "dark" ? (window.I18N && I18N.theme_dark) || "Dark" :
+              mode === "light" ? (window.I18N && I18N.theme_light) || "Light" :
+              (window.I18N && I18N.theme_auto) || "Auto";
+  if (typeof toast === "function") toast(label, "success");
+}
+document.addEventListener("DOMContentLoaded", function () {
+  var t = "auto";
+  try { t = localStorage.getItem("zzodrive_theme") || "auto"; } catch (e) {}
+  document.querySelectorAll(".seg-btn[data-theme]").forEach(function (b) {
+    b.classList.toggle("active", b.dataset.theme === t);
+  });
+});
