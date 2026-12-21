@@ -301,11 +301,13 @@ def api_files_move():
         old_path = f.get("remote_path", f["name"])
         name = old_path.split("/")[-1]
         new_path = (dest + "/" + name) if dest else name
-        f["remote_path"] = new_path
+        index.update_remote_path(f["msg_id"], new_path)
         moved += 1
-        affected.append((f["msg_id"], new_path))
-
-    index.save(idx)
+        if f.get("chunks"):
+            for i, cid in enumerate(f["chunks"]):
+                affected.append((cid, f"{new_path}.part{i+1:03d}"))
+        else:
+            affected.append((f["msg_id"], new_path))
 
     # update Telegram captions in background
     def _bg():
@@ -353,14 +355,13 @@ def api_folder_rename():
     if new == old:
         return jsonify({"ok": True, "path": new})
 
-    # rename all files under old prefix
+    # rename all files under old prefix (atomic per-row updates)
     idx = index.load()
     affected = [f for f in idx["files"]
                 if f.get("remote_path", f["name"]).startswith(old + "/")]
     for f in affected:
         rp = f.get("remote_path", f["name"])
-        f["remote_path"] = new + rp[len(old):]
-    index.save(idx)
+        index.update_remote_path(f["msg_id"], new + rp[len(old):])
 
     # rename in empty folders
     folders.rename_empty(old, new)
@@ -402,10 +403,10 @@ def api_folder_delete():
     if affected:
         threading.Thread(target=_bg, daemon=True).start()
 
-    # remove from local index
-    idx["files"] = [f for f in idx["files"]
-                    if not f.get("remote_path", f["name"]).startswith(target + "/")]
-    index.save(idx)
+    # Index removal is done by telegram_client.delete_file() in the
+    # background thread (each chunk deleted from Telegram, then the row
+    # removed atomically). Do NOT call index.save() here — that would
+    # race with concurrent add/remove and could drop new records.
 
     # remove from empty folders
     data_f = folders._load()

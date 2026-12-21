@@ -18,7 +18,7 @@ from . import cache
 SESSION_PATH = config.CONFIG_DIR / "bot_session"
 
 # Bots cannot upload files larger than 2 GB (Telegram limit)
-MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB
+MAX_UPLOAD_BYTES = 1_900_000_000  # 1.9 GB (was 2 GiB; 2 GiB = 4096 parts at 512 KiB, exceeds MTProto 4000-part limit)
 # Override for testing:
 import os as _os
 _test_size = _os.environ.get("ZZODRIVE_CHUNK_THRESHOLD")
@@ -443,7 +443,11 @@ async def _rename_folder_captions(old_prefix, new_prefix):
     for f in affected:
         old_path = f.get("remote_path", f["name"])
         new_path = new_prefix + old_path[len(old_prefix):]
-        items.append((f["msg_id"], new_path))
+        if f.get("chunks"):
+            for i, cid in enumerate(f["chunks"]):
+                items.append((cid, f"{new_path}.part{i+1:03d}"))
+        else:
+            items.append((f["msg_id"], new_path))
     await _update_captions(items)
 
 
@@ -501,7 +505,24 @@ def download_to_bytes(msg_id: int) -> bytes:
 
 
 def delete_file(msg_id: int):
-    _run(_delete(msg_id))
+    """Delete a file from Telegram and local index.
+
+    If the entry is chunked, delete ALL chunk messages from the channel
+    before removing the single index row (audit bug #2).
+    """
+    entry = index.find(msg_id)
+    if entry and entry.get("chunks"):
+        failed = 0
+        for cid in entry["chunks"]:
+            try:
+                _run(_delete(cid))
+            except Exception as e:
+                failed += 1
+                print(f"[delete] chunk {cid} failed: {e}")
+        if failed:
+            print(f"[delete] {failed}/{len(entry['chunks'])} chunks failed for {entry.get('name')}")
+    else:
+        _run(_delete(msg_id))
     index.remove(msg_id)
 
 

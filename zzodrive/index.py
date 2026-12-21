@@ -229,6 +229,20 @@ def remove(msg_id):
             conn.close()
 
 
+def update_remote_path(msg_id, new_path):
+    """Atomically update remote_path of a single row (no full-table rewrite)."""
+    with _LOCK:
+        conn = _get_conn()
+        try:
+            conn.execute(
+                "UPDATE files SET remote_path = ? WHERE msg_id = ?",
+                (new_path, msg_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
 def find(msg_id):
     with _LOCK:
         conn = _get_conn()
