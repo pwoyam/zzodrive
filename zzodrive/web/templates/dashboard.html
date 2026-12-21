@@ -196,6 +196,16 @@
       </div>
 
       <div class="settings-section">
+        <h3>🤖 {{ 'Telegram Owner ID' if not is_rtl else 'آیدی عددی مالک ربات' }}</h3>
+        <p class="muted">{{ 'Only this Telegram user receives bot command replies. Get yours from @userinfobot.' if not is_rtl else 'فقط این کاربر تلگرام به دستورات ربات جواب می‌گیرد. آیدی خود را از @userinfobot بگیرید.' }}</p>
+        <div class="row">
+          <input type="text" id="owner-input" placeholder="123456789" dir="ltr" inputmode="numeric">
+          <button class="btn btn-primary" onclick="saveOwner()">{{ 'Save' if not is_rtl else 'ذخیره' }}</button>
+        </div>
+        <p id="owner-status" class="muted" style="font-size:0.78rem;margin-top:6px;"></p>
+      </div>
+
+      <div class="settings-section">
         <h3><svg class="icon"><use href="#i-globe"/></svg> {{ t('lan_title') }}</h3>
         <p class="muted">{{ t('lan_desc') }}</p>
         <div id="lan-status"></div>

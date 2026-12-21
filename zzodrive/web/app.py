@@ -926,6 +926,14 @@ def api_settings():
                 config.set_value("ZZODRIVE_PASSWORD", new_pwd)
             else:
                 config.delete("ZZODRIVE_PASSWORD")
+        if "owner_id" in data:
+            oid = str(data["owner_id"] or "").strip()
+            if oid and not oid.isdigit():
+                return jsonify({"error": "owner_id must be numeric"}), 400
+            if oid:
+                config.set_value("ZZODRIVE_OWNER_ID", oid)
+            else:
+                config.delete("ZZODRIVE_OWNER_ID")
         return jsonify({"ok": True})
 
     enc_count = sum(1 for f in index.all_files() if f.get("encrypted"))
@@ -933,6 +941,7 @@ def api_settings():
         "token_set": bool(config.get("ZZODRIVE_BOT_TOKEN")),
         "channel": config.get("ZZODRIVE_CHANNEL_ID") or "",
         "password_set": bool(config.get("ZZODRIVE_PASSWORD")),
+        "owner_id": config.get("ZZODRIVE_OWNER_ID") or "",
         "encrypted_count": enc_count,
     })
 

@@ -1083,6 +1083,14 @@ async function loadSettings() {
         : (I18N.settings_pwd_placeholder || "Enter new password");
       input.value = "";
     }
+    const ownerInput = document.getElementById("owner-input");
+    const ownerStatus = document.getElementById("owner-status");
+    if (ownerInput) ownerInput.value = data.owner_id || "";
+    if (ownerStatus) {
+      ownerStatus.textContent = data.owner_id
+        ? "✅ " + data.owner_id
+        : "⚠️ Not set";
+    }
   } catch (e) {
     console.warn("[zzoDrive] loadSettings failed:", e);
   }
@@ -1109,6 +1117,28 @@ async function savePassword() {
   } catch (e) {
     toast("Error: " + e.message, "error");
   }
+
+async function saveOwner() {
+  const input = document.getElementById("owner-input");
+  const raw = (input?.value || "").trim();
+  if (raw && !/^[0-9]+$/.test(raw)) {
+    toast("Owner ID must be numeric", "error");
+    return;
+  }
+  try {
+    const res = await fetch("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ owner_id: raw }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "failed");
+    toast(raw ? "Owner ID saved" : "Owner ID cleared", "success");
+    loadSettings();
+  } catch (e) {
+    toast("Error: " + e.message, "error");
+  }
+}
 }
 
 async function clearPassword() {
