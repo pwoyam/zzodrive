@@ -704,8 +704,10 @@ def api_stream(msg_id):
     content_type = mimes.get(ext, "application/octet-stream")
 
     def generate():
+        import threading
         q = _queue.Queue(maxsize=64)
         STOP = object()
+        cancelled = threading.Event()
 
         async def _produce():
             try:
@@ -726,27 +728,46 @@ def api_stream(msg_id):
                     data = chunk[:min(len(chunk), remaining)]
                     block = 256 * 1024
                     for i in range(0, len(data), block):
-                        q.put(data[i:i+block])
+                        piece = data[i:i+block]
+                        # Non-blocking put with backpressure — yields to
+                        # event loop when the queue is full, so other
+                        # Telegram operations keep working (audit #4).
+                        while not cancelled.is_set():
+                            try:
+                                q.put_nowait(piece)
+                                break
+                            except _queue.Full:
+                                await asyncio.sleep(0.05)
+                        if cancelled.is_set():
+                            return
                     remaining -= len(data)
                     if remaining <= 0:
                         break
             except Exception as e:
                 print(f"[stream] error: {e}")
             finally:
-                q.put(STOP)
+                # Best-effort STOP — don't block if consumer is gone
+                try:
+                    q.put_nowait(STOP)
+                except _queue.Full:
+                    pass
 
         client_manager._ensure_loop()
         asyncio.run_coroutine_threadsafe(_produce(), client_manager._LOOP)
 
-        while True:
-            try:
-                item = q.get(timeout=60)
-            except _queue.Empty:
-                print("[stream] timeout")
-                break
-            if item is STOP:
-                break
-            yield item
+        try:
+            while True:
+                try:
+                    item = q.get(timeout=60)
+                except _queue.Empty:
+                    print("[stream] timeout")
+                    break
+                if item is STOP:
+                    break
+                yield item
+        finally:
+            # Tell producer to stop if consumer disconnected
+            cancelled.set()
 
     status = 206 if is_range else 200
     headers = {

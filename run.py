@@ -140,7 +140,11 @@ def main():
     try:
         try:
             from waitress import serve
-            serve(app, host=HOST, port=PORT, threads=4)
+            serve(
+                app, host=HOST, port=PORT,
+                threads=4,
+                max_request_body_size=2 * 1024 * 1024 * 1024,  # 2 GiB — matches MAX_UPLOAD_BYTES ceiling + multipart overhead
+            )
         except ImportError:
             app.run(host=HOST, port=PORT, debug=False, use_reloader=False)
     except KeyboardInterrupt:
