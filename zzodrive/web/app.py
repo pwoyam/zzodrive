@@ -503,13 +503,11 @@ def api_upload():
             "error": "Encryption password not set. Set it in Settings → Encryption."
         }), 400
 
-    # Early check: file size (Telegram bot limit is 2 GB)
-    # Note: request.content_length includes multipart overhead, so use a generous cap
-    MAX_BYTES = 2 * 1024 * 1024 * 1024
-    if request.content_length and request.content_length > MAX_BYTES:
-        return jsonify({
-            "error": f"File too large (max 2 GB for Telegram bots)"
-        }), 413
+    # NOTE: no early MAX_BYTES check here. telegram_client.upload_file()
+    # handles large files by routing to _upload_chunked() when size >
+    # MAX_UPLOAD_BYTES (1.9 GB). The only ceiling is waitress
+    # max_request_body_size (20 GiB, set in run.py) — this lets chunked
+    # upload work for files > 2 GB.
     folder = folders.normalize(request.form.get("folder", ""))
     subpath = (request.form.get("path") or f.filename).strip("/")
     # if client sends a full relative path (folder/sub/file), respect it
@@ -757,11 +755,15 @@ def api_stream(msg_id):
             except Exception as e:
                 print(f"[stream] error: {e}")
             finally:
-                # Best-effort STOP — don't block if consumer is gone
-                try:
-                    q.put_nowait(STOP)
-                except _queue.Full:
-                    pass
+                # Wait for queue space so STOP is delivered; otherwise the
+                # consumer blocks in q.get(timeout=60) even after all bytes
+                # were sent, tying up one of the 4 server threads for 60s.
+                while not cancelled.is_set():
+                    try:
+                        q.put_nowait(STOP)
+                        break
+                    except _queue.Full:
+                        await asyncio.sleep(0.05)
 
         client_manager._ensure_loop()
         asyncio.run_coroutine_threadsafe(_produce(), client_manager._LOOP)

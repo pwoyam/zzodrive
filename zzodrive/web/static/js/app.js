@@ -1127,6 +1127,7 @@ async function savePassword() {
   } catch (e) {
     toast("Error: " + e.message, "error");
   }
+}
 
 async function saveOwner() {
   const input = document.getElementById("owner-input");
@@ -1175,7 +1176,6 @@ async function saveApiCredentials() {
   } catch (e) {
     toast("Error: " + e.message, "error");
   }
-}
 }
 
 async function clearPassword() {

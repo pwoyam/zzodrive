@@ -143,7 +143,7 @@ def main():
             serve(
                 app, host=HOST, port=PORT,
                 threads=4,
-                max_request_body_size=2 * 1024 * 1024 * 1024,  # 2 GiB — matches MAX_UPLOAD_BYTES ceiling + multipart overhead
+                max_request_body_size=20 * 1024 * 1024 * 1024,  # 20 GiB — allow large chunked uploads; disk space should be verified before upload
             )
         except ImportError:
             app.run(host=HOST, port=PORT, debug=False, use_reloader=False)
