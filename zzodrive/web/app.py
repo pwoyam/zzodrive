@@ -596,6 +596,9 @@ def api_preview(msg_id):
     if not entry:
         return jsonify({"error": "not found"}), 404
 
+    if entry.get("encrypted"):
+        return jsonify({"error": "Encrypted files cannot be previewed. Download instead."}), 415
+
     # Reject unsafe MIME types (HTML, SVG, JS, etc.)
     safe_mime = _safe_preview_mime(entry["name"])
     if not safe_mime:
@@ -668,6 +671,12 @@ def api_stream(msg_id):
     entry = index.find(msg_id)
     if not entry:
         return jsonify({"error": "not found"}), 404
+
+    if entry.get("encrypted"):
+        return jsonify({"error": "Encrypted files cannot be streamed. Download instead."}), 415
+
+    if entry.get("chunks"):
+        return jsonify({"error": "Chunked files cannot be streamed. Download instead."}), 415
 
     name = entry["name"].lower()
     ext = name.rsplit(".", 1)[-1] if "." in name else ""
