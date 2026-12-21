@@ -1,0 +1,29 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest
+          python -m pip install "cryptography==48.0.1"
+          python -m pip install telethon flask waitress "python-socks[asyncio]"
+          python -m pip install "aiofasttelethonhelper @ git+https://github.com/aron1cx/AIOFastTelethonHelper.git@e4d8118d883ea207c871fa4fccf44b3757ff69ac"
+
+      - name: Run tests
+        run: pytest tests/ -v
