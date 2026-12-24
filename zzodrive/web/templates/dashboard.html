@@ -3,55 +3,24 @@
 
 {% block content %}
 
-  <!-- Top Bar: Search + Actions -->
-  <div class="top-bar">
-    <div class="search-wrap">
-      <input id="search" type="text" placeholder="{{ t('search_placeholder') }}" autocomplete="off">
-    </div>
-    <div class="top-actions">
-      <button class="icon-btn-top" title="{{ t('about') }}" onclick="showAbout()">
-        <svg class="icon"><use href="#i-user"/></svg>
-      </button>
-      <button class="icon-btn-top" title="{{ t('settings') }}" onclick="showSettings()">
-        <svg class="icon"><use href="#i-settings"/></svg>
-      </button>
-      <button class="icon-btn-top primary" title="{{ t('upload') }}" onclick="showUpload()">
-        <svg class="icon"><use href="#i-upload"/></svg>
-      </button>
-    </div>
-  </div>
+  <header class="toolbar">
+<div class="pill"><button type="button" id="back-btn" aria-label="{{ 'Back' if lang != 'fa' else 'قبلی' }}" title="{{ 'Back' if lang != 'fa' else 'قبلی' }}" onclick="goBack()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button><button type="button" id="fwd-btn" aria-label="{{ 'Forward' if lang != 'fa' else 'بعدی' }}" title="{{ 'Forward' if lang != 'fa' else 'بعدی' }}" onclick="goForward()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button></div>
+<h1 class="page-title" id="page-title">{{ t('my_drive') }}</h1><span class="grow"></span>
+<div class="pill"><button type="button"  aria-label="{{ 'Change view' if lang != 'fa' else 'تغییر نما' }}" title="{{ 'Change view' if lang != 'fa' else 'تغییر نما' }}" onclick="document.body.classList.toggle('list')"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button></div>
+<div class="pill"><button type="button"  aria-label="{{ 'New folder' if lang != 'fa' else 'پوشه جدید' }}" title="{{ 'New folder' if lang != 'fa' else 'پوشه جدید' }}" onclick="newFolder()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3zM12 11v5m-2.5-2.5h5"/></svg></button><button type="button"  aria-label="{{ 'Upload' if lang != 'fa' else 'آپلود' }}" title="{{ 'Upload' if lang != 'fa' else 'آپلود' }}" onclick="showUpload()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4l4-4 4 4M5 13v7h14v-7"/></svg></button><button type="button"  aria-label="{{ 'More' if lang != 'fa' else 'بیشتر' }}" title="{{ 'More' if lang != 'fa' else 'بیشتر' }}" onclick="moreMenu(event)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div>
+<div class="pill search"><button type="button"  aria-label="{{ 'Search' if lang != 'fa' else 'جستجو' }}" title="{{ 'Search' if lang != 'fa' else 'جستجو' }}" onclick="this.parentNode.classList.toggle('open');document.getElementById('search').focus()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5"/></svg></button><input id="search" type="search" aria-label="{{ t('search_placeholder') }}" placeholder="{{ t('search_placeholder') }}" autocomplete="off"></div>
+<select id="sort-select" hidden onchange="loadFiles()"><option value="name-asc">{{ t('sort_name_asc') }}</option><option value="name-desc">{{ t('sort_name_desc') }}</option><option value="size-desc">{{ t('sort_size_desc') }}</option><option value="size-asc">{{ t('sort_size_asc') }}</option><option value="date-desc">{{ t('sort_date_desc') }}</option><option value="date-asc">{{ t('sort_date_asc') }}</option></select>
+</header>
+<nav id="breadcrumb" class="breadcrumb"></nav>
 
-  <!-- Title + Breadcrumb -->
-  <div class="page-header-block">
-    <div class="page-title-row">
-      <h1 class="page-title" id="page-title">📁 {{ t('my_drive') }}</h1>
-      <button class="btn-back" id="back-btn" onclick="goBack()" style="display:none;" title="{{ t('back') }}">
-        <svg class="icon"><use href="#i-arrow-left"/></svg>
-        <span>{{ t('back') }}</span>
-      </button>
+  <div id="selection-bar" class="selection-bar" style="display:none">
+    <span><b id="selected-count">0</b> {{ 'selected' if lang != 'fa' else 'انتخاب شده' }}</span>
+    <div class="selection-actions">
+      <button type="button" class="btn btn-ghost" onclick="bulkDownload()">{{ 'Download' if lang != 'fa' else 'دانلود' }}</button>
+      <button type="button" class="btn btn-ghost" onclick="bulkMove()">{{ 'Move' if lang != 'fa' else 'انتقال' }}</button>
+      <button type="button" class="btn btn-ghost" onclick="bulkDelete()">{{ 'Delete' if lang != 'fa' else 'حذف' }}</button>
+      <button type="button" class="btn btn-ghost" onclick="clearSelection()">{{ 'Cancel' if lang != 'fa' else 'لغو' }}</button>
     </div>
-    <nav id="breadcrumb" class="breadcrumb"></nav>
-  </div>
-
-  <!-- Action Row -->
-  <div class="action-row">
-    <button class="btn btn-primary" onclick="showUpload()">
-      <svg class="icon"><use href="#i-upload"/></svg>
-      {{ t('upload') }}
-    </button>
-    <button class="btn btn-glass" onclick="newFolder()">
-      <svg class="icon"><use href="#i-folder-plus"/></svg>
-      {{ t('new_folder') }}
-    </button>
-    <div style="flex:1;"></div>
-    <select id="sort-select" class="sort-select" onchange="loadFiles()">
-      <option value="name-asc">{{ t('sort_name_asc') }}</option>
-      <option value="name-desc">{{ t('sort_name_desc') }}</option>
-      <option value="size-desc">{{ t('sort_size_desc') }}</option>
-      <option value="size-asc">{{ t('sort_size_asc') }}</option>
-      <option value="date-desc">{{ t('sort_date_desc') }}</option>
-      <option value="date-asc">{{ t('sort_date_asc') }}</option>
-    </select>
   </div>
 
   <!-- Files -->
@@ -72,45 +41,23 @@
 
 <!-- Upload Modal -->
 <div id="upload-modal" class="modal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h2><svg class="icon"><use href="#i-upload-cloud"/></svg> {{ t('upload_title') }}</h2>
-      <button class="modal-close" onclick="closeUpload()">×</button>
+  <div class="modal-content proxy-apple">
+    <button type="button" class="settings-close" onclick="closeUpload()" aria-label="Close">×</button>
+    <header class="proxy-hero"><span class="proxy-hero-icon"><svg class="icon"><use href="#i-upload-cloud"/></svg></span><h2>{{ t('upload_title') }}</h2></header>
+    <div id="dropzone" class="dropzone settings-card">
+      <p><strong>{{ t('drop_title') }}</strong></p><p class="muted">{{ t('drop_sub') }}</p>
+      <input type="file" id="file-input" multiple hidden>
+      <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
+      <button type="button" class="btn btn-ghost" onclick="document.getElementById('folder-input').click()">{{ t('pick_folder') }}</button>
     </div>
-    <div class="modal-body">
-      <div id="dropzone" class="dropzone">
-        <div class="dropzone-icon"><svg class="icon icon-xl"><use href="#i-upload-cloud"/></svg></div>
-        <p><strong>{{ t('drop_title') }}</strong></p>
-        <p class="muted">{{ t('drop_sub') }}</p>
-        <input type="file" id="file-input" multiple hidden>
-        <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
-        <p class="muted" style="margin-top:12px;font-size:0.82rem;">{{ t('drop_or') }}</p>
-        <button type="button" class="btn btn-ghost" onclick="document.getElementById('folder-input').click()">
-          <svg class="icon"><use href="#i-folder"/></svg>
-          {{ t('pick_folder') }}
-        </button>
-      </div>
-
-      <label class="checkbox-row" style="margin-top:14px;">
-        <input type="checkbox" id="encrypt-toggle">
-        <span>🔐 {{ t('encrypt_toggle') }}</span>
-      </label>
-
-      <div id="upload-list" class="upload-list"></div>
-
-      <div id="upload-actions" class="upload-actions" style="display:none;">
-        <button type="button" class="btn btn-ghost" onclick="clearUploadQueue()">
-          <svg class="icon"><use href="#i-trash"/></svg>
-          {{ t('clear_queue') }}
-        </button>
-        <button type="button" class="btn btn-primary" onclick="startUpload()" id="upload-confirm-btn">
-          <svg class="icon"><use href="#i-upload"/></svg>
-          {{ t('upload_confirm') }} (<span id="upload-queue-count">0</span>)
-        </button>
-      </div>
-
-      <div id="upload-status-summary" class="upload-status-summary" style="display:none;"></div>
+    <label class="settings-card switch-row"><span>{{ t('encrypt_toggle') }}</span><input type="checkbox" role="switch" class="switch" id="encrypt-toggle"></label>
+    <div id="upload-list" class="upload-list"></div>
+    <div id="upload-actions" class="upload-actions proxy-buttons" style="display:none">
+      <button type="button" class="btn btn-ghost" onclick="clearUploadQueue()">{{ t('clear_queue') }}</button>
+      <button type="button" class="btn" id="pause-btn" onclick="togglePause(this)" data-pause="{{ 'Pause queue' if lang != 'fa' else 'توقف صف' }}" data-resume="{{ 'Resume' if lang != 'fa' else 'ادامه' }}">{{ 'Pause queue' if lang != 'fa' else 'توقف صف' }}</button>
+      <button type="button" class="btn btn-primary" onclick="startUpload()" id="upload-confirm-btn">{{ t('upload_confirm') }} (<span id="upload-queue-count">0</span>)</button>
     </div>
+    <div id="upload-status-summary" class="upload-status-summary" style="display:none"></div>
   </div>
 </div>
 
@@ -179,80 +126,168 @@
 
 <!-- Settings Modal -->
 <div id="settings-modal" class="modal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h2><svg class="icon"><use href="#i-settings"/></svg> {{ t('settings_title') }}</h2>
-      <button class="modal-close" onclick="closeSettings()">×</button>
-    </div>
-    <div class="modal-body">
-      <div class="settings-section">
-        <h3>{{ t('settings_pwd_title') }}</h3>
-        <p class="muted">{{ t('settings_pwd_desc') }}</p>
-        <div class="row">
-          <input type="password" id="pwd-input" placeholder="{{ t('settings_pwd_placeholder') }}" dir="ltr">
-          <button class="btn btn-primary" onclick="savePassword()">{{ t('btn_save') }}</button>
+  <div class="modal-content settings-apple">
+    <aside class="settings-sidebar">
+      <div class="settings-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="settings-profile">
+        <div class="settings-profile-avatar">{{ about.creator_name[0] if about.creator_name else 'Z' }}</div>
+        <div class="settings-profile-info">
+          <div class="settings-profile-name">{{ about.creator_name or 'zzoDrive' }}</div>
+          <div class="settings-profile-sub">{{ t('settings_title') }}</div>
         </div>
-        <button class="btn btn-ghost" onclick="clearPassword()" style="margin-top:8px;">{{ t('btn_clear_pwd') }}</button>
       </div>
+      <div class="settings-tabs">
+        <button type="button" class="settings-tab active" data-tab="password" onclick="settingsTab('password')">
+          <span class="settings-tab-icon" style="--ic:#0a6fe0"><svg><use href="#i-lock"/></svg></span>
+          <span class="settings-tab-label">{{ t('settings_pwd_title') }}</span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="appearance" onclick="settingsTab('appearance')">
+          <span class="settings-tab-icon" style="--ic:#0a6fe0"><svg><use href="#i-grid"/></svg></span>
+          <span class="settings-tab-label">{{ 'Appearance' if not is_rtl else 'ظاهر' }}</span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="owner" onclick="settingsTab('owner')">
+          <span class="settings-tab-icon" style="--ic:#28c840"><svg><use href="#i-user"/></svg></span>
+          <span class="settings-tab-label">{{ 'Telegram Owner ID' if not is_rtl else 'آیدی عددی مالک ربات' }}</span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="api" onclick="settingsTab('api')">
+          <span class="settings-tab-icon" style="--ic:#f59e0b"><svg><use href="#i-telegram"/></svg></span>
+          <span class="settings-tab-label">{{ 'Telegram API Credentials' if not is_rtl else 'کلیدهای API تلگرام' }}</span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="lan" onclick="settingsTab('lan')">
+          <span class="settings-tab-icon" style="--ic:#7c3aed"><svg><use href="#i-globe"/></svg></span>
+          <span class="settings-tab-label">{{ t('lan_title') }}</span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="danger" onclick="settingsTab('danger')">
+          <span class="settings-tab-icon" style="--ic:#c92a2a"><svg><use href="#i-trash"/></svg></span>
+          <span class="settings-tab-label">{{ t('settings_danger_title') }}</span>
+        </button>
+      </div>
+    </aside>
+    <div class="settings-panel">
+      <button type="button" class="modal-close settings-close" onclick="closeSettings()" aria-label="Close">×</button>
+      <div class="settings-panel-scroll">
 
-      <div class="settings-section">
-        <h3>🤖 {{ 'Telegram Owner ID' if not is_rtl else 'آیدی عددی مالک ربات' }}</h3>
-        <p class="muted">{{ 'Only this Telegram user receives bot command replies. Get yours from @userinfobot.' if not is_rtl else 'فقط این کاربر تلگرام به دستورات ربات جواب می‌گیرد. آیدی خود را از @userinfobot بگیرید.' }}</p>
-        <div class="row">
-          <input type="text" id="owner-input" placeholder="123456789" dir="ltr" inputmode="numeric">
-          <button class="btn btn-primary" onclick="saveOwner()">{{ 'Save' if not is_rtl else 'ذخیره' }}</button>
+        <div class="settings-pane active" data-pane="password">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#0a6fe0"><svg><use href="#i-lock"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ t('settings_pwd_title') }}</h2>
+              <p class="settings-pane-desc">{{ t('settings_pwd_desc') }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="row">
+              <input type="password" id="pwd-input" placeholder="{{ t('settings_pwd_placeholder') }}" dir="ltr">
+              <button class="btn btn-primary" onclick="savePassword()">{{ t('btn_save') }}</button>
+            </div>
+            <button class="btn btn-ghost" onclick="clearPassword()" style="margin-top:8px;">{{ t('btn_clear_pwd') }}</button>
+          </div>
         </div>
-        <p id="owner-status" class="muted" style="font-size:0.78rem;margin-top:6px;"></p>
-      </div>
 
-      <div class="settings-section">
-        <h3>🔑 {{ 'Telegram API Credentials' if not is_rtl else 'کلیدهای API تلگرام' }}</h3>
-        <p class="muted">{{ 'Get your own API ID and API Hash from my.telegram.org. Leave empty to use the public Telegram Desktop key (2040).' if not is_rtl else 'API ID و API Hash خود را از my.telegram.org بگیرید. خالی بگذارید تا کلید عمومی Telegram Desktop (2040) استفاده شود.' }}</p>
-        <div class="row">
-          <input type="text" id="api-id-input" placeholder="2040 (optional)" dir="ltr" inputmode="numeric">
+        <div class="settings-pane" data-pane="appearance">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#0a6fe0"><svg><use href="#i-grid"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ 'Appearance' if not is_rtl else 'ظاهر' }}</h2>
+              <p class="settings-pane-desc">{{ 'Customize how zzoDrive looks and feels.' if not is_rtl else 'شکل و حس zzoDrive را شخصی‌سازی کنید.' }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="settings-field-row">
+              <div class="settings-field-label">{{ 'Theme' if not is_rtl else 'پوسته' }}</div>
+              <div class="segmented" role="group" aria-label="Theme">
+                <button type="button" class="seg-btn" data-theme="auto" onclick="setTheme('auto')">{{ 'Auto' if not is_rtl else 'خودکار' }}</button>
+                <button type="button" class="seg-btn" data-theme="light" onclick="setTheme('light')">{{ 'Light' if not is_rtl else 'روشن' }}</button>
+                <button type="button" class="seg-btn" data-theme="dark" onclick="setTheme('dark')">{{ 'Dark' if not is_rtl else 'تیره' }}</button>
+              </div>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="settings-field-row">
+              <div class="settings-field-label">{{ 'Language' if not is_rtl else 'زبان' }}</div>
+              <div class="segmented" role="group" aria-label="Language">
+                <a class="seg-btn {% if lang == 'fa' %}active{% endif %}" href="{{ url_for('set_lang', code='fa') }}">فارسی</a>
+                <a class="seg-btn {% if lang == 'en' %}active{% endif %}" href="{{ url_for('set_lang', code='en') }}">English</a>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="row" style="margin-top:6px;">
-          <input type="text" id="api-hash-input" placeholder="b18441a1... (optional)" dir="ltr">
-          <button class="btn btn-primary" onclick="saveApiCredentials()">{{ 'Save' if not is_rtl else 'ذخیره' }}</button>
+
+        <div class="settings-pane" data-pane="owner">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#28c840"><svg><use href="#i-user"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ 'Telegram Owner ID' if not is_rtl else 'آیدی عددی مالک ربات' }}</h2>
+              <p class="settings-pane-desc">{{ 'Only this Telegram user receives bot command replies. Get yours from @userinfobot.' if not is_rtl else 'فقط این کاربر تلگرام به دستورات ربات جواب می‌گیرد. آیدی خود را از @userinfobot بگیرید.' }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="row">
+              <input type="text" id="owner-input" placeholder="123456789" dir="ltr" inputmode="numeric">
+              <button class="btn btn-primary" onclick="saveOwner()">{{ 'Save' if not is_rtl else 'ذخیره' }}</button>
+            </div>
+            <p id="owner-status" class="muted" style="font-size:12px;margin-top:8px;"></p>
+          </div>
         </div>
-        <p id="api-credentials-status" class="muted" style="font-size:0.78rem;margin-top:6px;"></p>
-      </div>
 
-      <div class="settings-section">
-        <h3><svg class="icon"><use href="#i-globe"/></svg> {{ t('lan_title') }}</h3>
-        <p class="muted">{{ t('lan_desc') }}</p>
-        <div id="lan-status"></div>
-        <div id="lan-controls" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-primary" onclick="enableLan()" id="lan-enable-btn">
-            <svg class="icon"><use href="#i-unlock"/></svg> {{ t('lan_enable') }}
-          </button>
-          <button class="btn btn-ghost" onclick="regenLan()" id="lan-regen-btn" style="display:none;">
-            <svg class="icon"><use href="#i-refresh"/></svg> {{ t('lan_regen') }}
-          </button>
-          <button class="btn btn-danger" onclick="disableLan()" id="lan-disable-btn" style="display:none;">
-            <svg class="icon"><use href="#i-lock"/></svg> {{ t('lan_disable') }}
-          </button>
+        <div class="settings-pane" data-pane="api">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#f59e0b"><svg><use href="#i-telegram"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ 'Telegram API Credentials' if not is_rtl else 'کلیدهای API تلگرام' }}</h2>
+              <p class="settings-pane-desc">{{ 'Get your own API ID and API Hash from my.telegram.org. Leave empty to use the public Telegram Desktop key (2040).' if not is_rtl else 'API ID و API Hash خود را از my.telegram.org بگیرید. خالی بگذارید تا کلید عمومی Telegram Desktop (2040) استفاده شود.' }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="row">
+              <input type="text" id="api-id-input" placeholder="2040 (optional)" dir="ltr" inputmode="numeric">
+            </div>
+            <div class="row">
+              <input type="text" id="api-hash-input" placeholder="b18441a1... (optional)" dir="ltr">
+              <button class="btn btn-primary" onclick="saveApiCredentials()">{{ 'Save' if not is_rtl else 'ذخیره' }}</button>
+            </div>
+            <p id="api-credentials-status" class="muted" style="font-size:12px;margin-top:8px;"></p>
+          </div>
         </div>
-        <div id="lan-token-box" style="display:none;margin-top:10px;padding:10px;background:rgba(0,0,0,0.30);border-radius:8px;font-family:monospace;font-size:0.82rem;word-break:break-all;" dir="ltr"></div>
-      </div>
 
-      <div class="settings-section">
-        <h3>
-          ⚡ {{ t('power_save_title') }}
-          <span id="power-save-status" class="power-save-status off">OFF</span>
-        </h3>
-        <p class="muted">{{ t('power_save_desc') }}</p>
-        <label class="checkbox-row">
-          <input type="checkbox" id="power-save-toggle" onchange="togglePowerSave()">
-          <span style="font-weight:600;">{{ t('power_save_toggle') }}</span>
-        </label>
-        <p class="muted" style="font-size:0.75rem;margin-top:8px;">{{ t('power_save_hint') }}</p>
-      </div>
+        <div class="settings-pane" data-pane="lan">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#7c3aed"><svg><use href="#i-globe"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ t('lan_title') }}</h2>
+              <p class="settings-pane-desc">{{ t('lan_desc') }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div id="lan-status"></div>
+            <div id="lan-controls" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" onclick="enableLan()" id="lan-enable-btn">
+                <svg class="icon"><use href="#i-unlock"/></svg> {{ t('lan_enable') }}
+              </button>
+              <button class="btn btn-ghost" onclick="regenLan()" id="lan-regen-btn" style="display:none;">
+                <svg class="icon"><use href="#i-refresh"/></svg> {{ t('lan_regen') }}
+              </button>
+              <button class="btn btn-danger" onclick="disableLan()" id="lan-disable-btn" style="display:none;">
+                <svg class="icon"><use href="#i-lock"/></svg> {{ t('lan_disable') }}
+              </button>
+            </div>
+            <div id="lan-token-box" style="display:none;" dir="ltr"></div>
+          </div>
+        </div>
 
-      <div class="settings-section">
-        <h3>{{ t('settings_danger_title') }}</h3>
-        <p class="muted">{{ t('settings_danger_desc') }}</p>
-        <button class="btn btn-danger" onclick="resetIndex()">{{ t('btn_reset') }}</button>
+        <div class="settings-pane" data-pane="danger">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#c92a2a"><svg><use href="#i-trash"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ t('settings_danger_title') }}</h2>
+              <p class="settings-pane-desc">{{ t('settings_danger_desc') }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <button class="btn btn-danger" onclick="resetIndex()">{{ t('btn_reset') }}</button>
+          </div>
+        </div>
+
       </div>
     </div>
   </div>
@@ -261,127 +296,81 @@
 
 <!-- Proxy Modal -->
 <div id="proxy-modal" class="modal">
-  <div class="modal-content" style="max-width:560px;">
-    <div class="modal-header">
-      <h2><svg class="icon"><use href="#i-globe"/></svg> {{ t('proxy_title') }}</h2>
-      <button class="modal-close" onclick="closeProxy()">×</button>
+  <div class="modal-content proxy-apple">
+    <button type="button" class="settings-close" onclick="closeProxy()" aria-label="Close">×</button>
+    <header class="proxy-hero">
+      <span class="proxy-hero-icon"><svg class="icon"><use href="#i-globe"/></svg></span>
+      <h2>{{ t('proxy_title') }}</h2>
+      <p>{{ t('proxy_enabled_help') }}</p>
+    </header>
+    <label class="settings-card switch-row">
+      <span>{{ t('proxy_enabled') }}</span>
+      <input type="checkbox" role="switch" class="switch" id="proxy-enabled-toggle" onchange="toggleProxyEnabled()">
+    </label>
+    <h3 class="group-title">{{ t('saved_proxies') }}</h3>
+    <div class="settings-card"><div id="proxy-list" class="proxy-list"><div class="loading-small">{{ t('loading') }}</div></div></div>
+    <h3 class="group-title">{{ t('add_proxy') }}</h3>
+    <div class="settings-card">
+      <input type="text" id="new-proxy-name" placeholder="{{ t('proxy_name_placeholder') }}">
+      <input type="text" id="new-proxy-url" placeholder="tg://proxy?server=...&port=...&secret=..." dir="ltr">
+      <div class="proxy-buttons">
+        <button type="button" class="btn btn-ghost" onclick="testCurrentProxyInput()">{{ t('btn_test') }}</button>
+        <button type="button" class="btn btn-primary" onclick="addProxy()">{{ t('proxy_add_btn') }}</button>
+      </div>
     </div>
-    <div class="modal-body">
-
-      <!-- Toggle for all proxies -->
-      <div class="settings-section">
-        <label class="checkbox-row">
-          <input type="checkbox" id="proxy-enabled-toggle" onchange="toggleProxyEnabled()">
-          <span style="font-weight:600;">{{ t('proxy_enabled') }}</span>
-        </label>
-        <p class="muted" style="margin-top:6px;font-size:0.82rem;">{{ t('proxy_enabled_help') }}</p>
-      </div>
-
-      <!-- Saved proxies list -->
-      <div class="settings-section">
-        <h3>{{ t('saved_proxies') }}</h3>
-        <div id="proxy-list" class="proxy-list">
-          <div class="loading-small">{{ t('loading') }}</div>
-        </div>
-      </div>
-
-      <!-- Add new proxy -->
-      <div class="settings-section">
-        <h3>{{ t('add_proxy') }}</h3>
-        <input type="text" id="new-proxy-name" placeholder="{{ t('proxy_name_placeholder') }}" style="margin-bottom:8px;">
-        <input type="text" id="new-proxy-url" placeholder="tg://proxy?server=...&port=...&secret=..." dir="ltr" style="margin-bottom:10px;">
-        <div class="row">
-          <button class="btn btn-primary" onclick="addProxy()">
-            <svg class="icon"><use href="#i-plus"/></svg>
-            {{ t('proxy_add_btn') }}
-          </button>
-          <button class="btn btn-ghost" onclick="testCurrentProxyInput()">
-            <svg class="icon"><use href="#i-refresh"/></svg>
-            {{ t('btn_test') }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Help -->
-      <div class="settings-section">
-        <h3>{{ t('proxy_help_title') }}</h3>
-        <ul style="line-height:1.9;font-size:0.85rem;color:var(--text-muted);padding-inline-start:18px;">
-          <li><b>MTProxy:</b> <code>tg://proxy?server=...&port=...&secret=...</code></li>
-          <li><b>SOCKS5:</b> <code>socks5://127.0.0.1:1080</code></li>
-          <li><b>HTTP:</b> <code>http://127.0.0.1:8080</code></li>
-        </ul>
-      </div>
-
-    </div>
+    <details class="settings-card"><summary>{{ t('proxy_help_title') }}</summary>
+      <p dir="ltr"><code>tg://proxy?server=…&amp;port=…&amp;secret=…</code><br><code>socks5://127.0.0.1:1080</code><br><code>http://127.0.0.1:8080</code></p>
+    </details>
   </div>
 </div>
 
 
 <!-- About Modal -->
 <div id="about-modal" class="modal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h2><svg class="icon"><use href="#i-user"/></svg> {{ t('about') }}</h2>
-      <button class="modal-close" onclick="closeAbout()">×</button>
-    </div>
-    <div class="modal-body">
+  <div class="modal-content about-modal-content">
+    <button type="button" class="about-close" onclick="closeAbout()" aria-label="Close">×</button>
+    <div class="about-scroll">
       <div class="about-hero">
         <div class="about-avatar">{{ about.creator_name[0] if about.creator_name else '?' }}</div>
-        <div class="about-name">{{ about.creator_name }}</div>
-        {% if about.creator_username %}
-        <div class="about-username">@{{ about.creator_username }}</div>
-        {% endif %}
-        <div class="about-role">{{ t('about_role') }}</div>
+        <div class="about-identity">
+          <div class="about-name">{{ about.creator_name }}</div>
+          {% if about.creator_username %}<div class="about-username">@{{ about.creator_username }}</div>{% endif %}
+          <div class="about-role">{{ t('about_role') }}</div>
+        </div>
       </div>
 
-      <div class="about-links">
-        {% if about.github %}<a href="{{ about.github }}" target="_blank" class="about-link"><svg class="icon"><use href="#i-github"/></svg> GitHub</a>{% endif %}
-        {% if about.telegram %}<a href="{{ about.telegram }}" target="_blank" class="about-link"><svg class="icon"><use href="#i-telegram"/></svg> Telegram</a>{% endif %}
-        {% if about.creator_email %}<a href="mailto:{{ about.creator_email }}" class="about-link"><svg class="icon"><use href="#i-mail"/></svg> Email</a>{% endif %}
+      <div class="about-social">
+        {% if about.github %}<a href="{{ about.github }}" target="_blank" rel="noopener" class="about-social-btn github"><svg class="icon"><use href="#i-github"/></svg><span>GitHub</span></a>{% endif %}
+        {% if about.telegram %}<a href="{{ about.telegram }}" target="_blank" rel="noopener" class="about-social-btn telegram"><svg class="icon"><use href="#i-telegram"/></svg><span>Telegram</span></a>{% endif %}
+        {% if about.creator_email %}<a href="mailto:{{ about.creator_email }}" class="about-social-btn email"><svg class="icon"><use href="#i-mail"/></svg><span>Email</span></a>{% endif %}
+      </div><div class="about-section">
+        <h3><svg class="icon"><use href="#i-file"/></svg><span>{{ t('about_project') }}</span></h3>
+        <p>{{ about.project_description }}</p>
+        <div class="about-meta-grid">
+          <div><strong>{{ t('about_version') }}</strong><span>{{ about.project_version }}</span></div>
+          <div><strong>{{ t('about_license') }}</strong><span>{{ about.project_license }}</span></div>
+        </div>
       </div>
 
-      <div class="stars">
-        <a href="{{ about.repo_url }}" target="_blank" title="{{ t('rate_star') }}">
-          <svg><use href="#i-star"/></svg>
-        </a>
-        <a href="{{ about.repo_url }}" target="_blank" title="{{ t('rate_star') }}">
-          <svg><use href="#i-star"/></svg>
-        </a>
-        <a href="{{ about.repo_url }}" target="_blank" title="{{ t('rate_star') }}">
-          <svg><use href="#i-star"/></svg>
-        </a>
-        <a href="{{ about.repo_url }}" target="_blank" title="{{ t('rate_star') }}">
-          <svg><use href="#i-star"/></svg>
-        </a>
-        <a href="{{ about.repo_url }}" target="_blank" title="{{ t('rate_star') }}">
-          <svg><use href="#i-star"/></svg>
-        </a>
+      <div class="about-section">
+        <h3><svg class="icon"><use href="#i-link"/></svg><span>{{ t('about_contribute') }}</span></h3>
+        <p>{{ t('about_contribute_text') }}</p>
+        <div class="about-actions">
+          <a href="{{ about.repo_url }}" target="_blank" rel="noopener" class="about-action-btn"><svg class="icon"><use href="#i-star"/></svg><span>GitHub Repo</span></a>
+          <a href="{{ about.issues_url }}" target="_blank" rel="noopener" class="about-action-btn"><svg class="icon"><use href="#i-info"/></svg><span>{{ t('about_report_bug') }}</span></a>
+        </div>
+      </div>
+
+            <div class="stars">
+        <a href="{{ about.repo_url }}" target="_blank" rel="noopener" title="{{ t('rate_star') }}"><svg><use href="#i-star"/></svg></a>
+        <a href="{{ about.repo_url }}" target="_blank" rel="noopener" title="{{ t('rate_star') }}"><svg><use href="#i-star"/></svg></a>
+        <a href="{{ about.repo_url }}" target="_blank" rel="noopener" title="{{ t('rate_star') }}"><svg><use href="#i-star"/></svg></a>
+        <a href="{{ about.repo_url }}" target="_blank" rel="noopener" title="{{ t('rate_star') }}"><svg><use href="#i-star"/></svg></a>
+        <a href="{{ about.repo_url }}" target="_blank" rel="noopener" title="{{ t('rate_star') }}"><svg><use href="#i-star"/></svg></a>
       </div>
       <div class="stars-hint">{{ t('rate_star_help') }}</div>
 
-      <div class="about-section">
-        <h3><svg class="icon"><use href="#i-file"/></svg> {{ t('about_project') }}</h3>
-        <p>{{ about.project_description }}</p>
-        <div class="about-meta-grid">
-          <div><strong>{{ t('about_version') }}:</strong> {{ about.project_version }}</div>
-          <div><strong>{{ t('about_license') }}:</strong> {{ about.project_license }}</div>
-        </div>
-      </div>
-
-      <div class="about-section">
-        <h3><svg class="icon"><use href="#i-link"/></svg> {{ t('about_contribute') }}</h3>
-        <p>{{ t('about_contribute_text') }}</p>
-        <div class="about-links" style="margin-top:8px;">
-          <a href="{{ about.repo_url }}" target="_blank" class="about-link"><svg class="icon"><use href="#i-star"/></svg> GitHub Repo</a>
-          <a href="{{ about.issues_url }}" target="_blank" class="about-link"><svg class="icon"><use href="#i-info"/></svg> {{ t('about_report_bug') }}</a>
-        </div>
-      </div>
-
-      <div class="about-footer">
-        <p class="muted" style="font-size:0.8rem;">
-          {{ about.project_name }} v{{ about.project_version }} · {{ about.project_license }} · © {{ about.project_year }} {{ about.creator_name }}
-        </p>
-      </div>
+      <div class="about-footer">{{ about.project_name }} v{{ about.project_version }} · {{ about.project_license }} · © {{ about.project_year }} {{ about.creator_name }}</div>
     </div>
   </div>
 </div>

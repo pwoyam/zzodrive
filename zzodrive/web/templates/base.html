@@ -1,19 +1,29 @@
 <!DOCTYPE html>
-<html lang="{{ lang }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}">
+<html lang="{{ lang }}" dir="ltr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}zzoDrive{% endblock %}</title>
+<link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/images/icon-192.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-{% if is_rtl %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/rtl.css') }}">
-{% endif %}
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text></svg>">
+
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M4 14q0-8 8-8h24l12 12h40q8 0 8 8v52q0 8-8 8H12q-8 0-8-8z' fill='%2354b4f7'/></svg>">
+<script>
+  (function(){
+    try {
+      var s = localStorage.getItem("zzodrive_theme") || "auto";
+      if (s === "auto") s = matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", s);
+    } catch(e){}
+  })();
+</script>
 </head>
 <body>
 
@@ -24,6 +34,7 @@
       .ic { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     </style>
   </defs>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect class="ic" x="4" y="4" width="7" height="7" rx="1.5"/><rect class="ic" x="13" y="4" width="7" height="7" rx="1.5"/><rect class="ic" x="4" y="13" width="7" height="7" rx="1.5"/><rect class="ic" x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path class="ic" d="M3 9.5 12 3l9 6.5V20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path class="ic" d="M9 22V12h6v10"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path class="ic" d="M12 19V5"/><path class="ic" d="m5 12 7-7 7 7"/></symbol>
   <symbol id="i-upload-cloud" viewBox="0 0 24 24"><path class="ic" d="M20 17.6A4.5 4.5 0 0 0 17 10h-1.3A7 7 0 1 0 4 14.9"/><path class="ic" d="M12 12v9"/><path class="ic" d="m8 16 4-4 4 4"/></symbol>
@@ -62,71 +73,25 @@
 <div class="layout">
 
   <!-- ==================== Sidebar ==================== -->
-  <aside class="sidebar">
-    <div class="logo">
-      <div class="logo-icon"><svg class="icon"><use href="#i-cloud"/></svg></div>
-      <span class="logo-text">zzoDrive</span>
-    </div>
-
-    <nav class="nav">
-      <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
-        <span class="nav-icon"><svg class="icon"><use href="#i-home"/></svg></span>
-        <span>{{ t('files') }}</span>
-      </a>
-      <a href="#" class="nav-item" onclick="showUpload();return false;">
-        <span class="nav-icon"><svg class="icon"><use href="#i-upload-cloud"/></svg></span>
-        <span>{{ t('upload') }}</span>
-      </a>
-
-      <div class="nav-divider"></div>
-
-      <a href="#" class="nav-item" onclick="showSettings();return false;">
-        <span class="nav-icon"><svg class="icon"><use href="#i-settings"/></svg></span>
-        <span>{{ t('settings') }}</span>
-      </a>
-      <a href="#" class="nav-item" onclick="showProxy();return false;">
-        <span class="nav-icon"><svg class="icon"><use href="#i-globe"/></svg></span>
-        <span>{{ t('proxy') }}</span>
-      </a>
-      <a href="{{ url_for('setup') }}" class="nav-item {% if request.endpoint == 'setup' %}active{% endif %}">
-        <span class="nav-icon"><svg class="icon"><use href="#i-cpu"/></svg></span>
-        <span>{{ t('setup') }}</span>
-      </a>
-      <a href="#" class="nav-item" onclick="showAbout();return false;">
-        <span class="nav-icon"><svg class="icon"><use href="#i-user"/></svg></span>
-        <span>{{ t('about') }}</span>
-      </a>
-    </nav>
-
-    <div style="flex:1;"></div>
-
-    <div class="sidebar-stats">
-      <div class="stat-row">
-        <span>{{ t('stat_files') }}</span>
-        <strong>{{ stats.count }}</strong>
-      </div>
-      <div class="stat-row">
-        <span>{{ t('stat_size') }}</span>
-        <strong>{{ stats.total_size }}</strong>
-      </div>
-      <div class="stat-row">
-        <span>{{ t('stat_encrypted') }}</span>
-        <strong>{{ stats.encrypted }}</strong>
-      </div>
-    </div>
-
-    <div class="lang-switch">
-      {% if lang == 'fa' %}
-        <a href="{{ url_for('set_lang', code='en') }}">🌐 English</a>
-      {% else %}
-        <a href="{{ url_for('set_lang', code='fa') }}">🌐 فارسی</a>
-      {% endif %}
-    </div>
-
-    <div class="sidebar-footer">
-      <small>v{{ version }} · MIT</small>
-    </div>
-  </aside>
+    <aside class="sidebar">
+<div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+<button type="button" class="nav-item" data-view="recent" onclick="openView('recent',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5h-4M12 3a9 9 0 100 18 9 9 0 000-18z"/></svg><span>{{ 'Recents' if lang != 'fa' else 'اخیر' }}</span></button>
+<div class="nav-title">{{ 'Favorites' if lang != 'fa' else 'موارد دلخواه' }}</div>
+<button type="button" class="nav-item active" data-view="" onclick="openView('',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM6 15h12"/></svg><span>{{ 'My Drive' if lang != 'fa' else 'درایو من' }}</span></button>
+<button type="button" class="nav-item" data-view="documents" onclick="openView('documents',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span>{{ 'Documents' if lang != 'fa' else 'اسناد' }}</span></button>
+<button type="button" class="nav-item extra" data-view="images" onclick="openView('images',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01"/></svg><span>{{ 'Photos' if lang != 'fa' else 'عکس‌ها' }}</span></button>
+<button type="button" class="nav-item extra" data-view="videos" onclick="openView('videos',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h13v12H3zM16 10l5-3v10l-5-3"/></svg><span>{{ 'Videos' if lang != 'fa' else 'ویدیوها' }}</span></button>
+<button type="button" class="nav-item extra" data-view="music" onclick="openView('music',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span>{{ 'Music' if lang != 'fa' else 'موسیقی' }}</span></button>
+<button type="button" class="nav-item extra" data-view="archives" onclick="openView('archives',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v4H4zM5 8v12h14V8M10 12h4"/></svg><span>{{ 'Archives' if lang != 'fa' else 'فشرده‌ها' }}</span></button>
+<button type="button" class="nav-item" onclick="showUpload()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V8m-3 3l3-3 3 3M12 3a9 9 0 100 18 9 9 0 000-18z"/></svg><span>{{ 'Uploads' if lang != 'fa' else 'آپلودها' }}</span></button>
+<div class="nav-title">Telegram</div>
+<button type="button" class="nav-item extra" data-view="encrypted" onclick="openView('encrypted',this)"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 018 0v3M6 11h12v9H6z"/></svg><span>{{ 'Encrypted' if lang != 'fa' else 'رمزشده‌ها' }}</span></button>
+<button type="button" class="nav-item extra gray" onclick="showProxy()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18"/></svg><span>{{ 'Proxy' if lang != 'fa' else 'پروکسی' }}</span></button>
+<div class="nav-title">{{ 'System' if lang != 'fa' else 'سیستم' }}</div>
+<button type="button" class="nav-item gray" onclick="showSettings()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10m4 0h2M4 17h2m4 0h10M16 5v4M8 15v4"/></svg><span>{{ 'Settings' if lang != 'fa' else 'تنظیمات' }}</span></button>
+<a href="{{ url_for('setup') }}" class="nav-item gray extra"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg><span>{{ 'Setup' if lang != 'fa' else 'راه‌اندازی' }}</span></a>
+<button type="button" class="nav-item gray extra" onclick="showAbout()"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg><span>{{ 'About' if lang != 'fa' else 'درباره' }}</span></button>
+</aside>
 
   <!-- ==================== Main ==================== -->
   <main class="main">
@@ -142,55 +107,7 @@
   </main>
 
   <!-- ==================== Right Panel ==================== -->
-  <aside class="right-panel">
-
-    <div class="panel-card">
-      <div class="panel-title">{{ t('storage') }}</div>
-      <div class="unlimited-hero">
-        <div class="unlimited-icon"><svg class="icon"><use href="#i-cloud"/></svg></div>
-        <div class="unlimited-text">
-          <div class="unlimited-title">{{ t('unlimited') }}</div>
-          <div class="unlimited-sub">{{ t('unlimited_sub') }}</div>
-        </div>
-      </div>
-      <div class="storage-meta">
-        <div class="storage-meta-row">
-          <span>{{ t('stat_files') }}</span>
-          <strong>{{ stats.count }}</strong>
-        </div>
-        <div class="storage-meta-row">
-          <span>{{ t('used') }}</span>
-          <strong>{{ stats.total_size }}</strong>
-        </div>
-      </div>
-    </div>
-
-    <div class="panel-card">
-      <div class="panel-title">{{ t('quick_actions') }}</div>
-      <div class="quick-actions">
-        <button class="quick-btn" onclick="showUpload()">
-          <span class="quick-icon"><svg class="icon"><use href="#i-upload"/></svg></span>
-          <span>{{ t('upload_file') }}</span>
-        </button>
-        <button class="quick-btn" onclick="showUpload();setTimeout(function(){document.getElementById('folder-input')&&document.getElementById('folder-input').click()},300)">
-          <span class="quick-icon"><svg class="icon"><use href="#i-folder"/></svg></span>
-          <span>{{ t('upload_folder') }}</span>
-        </button>
-        <button class="quick-btn" onclick="newFolder()">
-          <span class="quick-icon"><svg class="icon"><use href="#i-plus"/></svg></span>
-          <span>{{ t('new_folder') }}</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="panel-card recent-panel">
-      <div class="panel-title">{{ t('recent_activity') }}</div>
-      <div class="recent-list" id="recent-list">
-        <div class="muted" style="font-size:0.85rem;text-align:center;padding:16px;">—</div>
-      </div>
-    </div>
-
-  </aside>
+  
 </div>
 
 {# ===== Modals (داخل هر صفحه تعریف می‌شن) ===== #}
@@ -203,5 +120,6 @@
   window.LANG = "{{ lang }}";
 </script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/finder.js') }}"></script>
 </body>
 </html>

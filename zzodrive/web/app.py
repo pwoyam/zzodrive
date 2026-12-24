@@ -425,8 +425,23 @@ def api_files():
     q = request.args.get("q", "").lower().strip()
     folder = folders.normalize(request.args.get("folder", ""))
 
-    # if searching, ignore folder scope (search all)
-    if q:
+    view = request.args.get("view", "")
+    if view:
+        docs = (".pdf", ".doc", ".docx", ".txt", ".md", ".xls", ".xlsx", ".csv", ".ppt", ".pptx")
+        kinds = {
+            "documents": docs,
+            "images": (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg", ".heic"),
+            "videos": (".mp4", ".mkv", ".mov", ".webm", ".m4v", ".avi"),
+            "music": (".mp3", ".m4a", ".ogg", ".wav", ".opus", ".flac", ".aac"),
+            "archives": (".zip", ".rar", ".7z", ".tar", ".gz"),
+        }
+        keep = {
+            "recent": lambda f: True,
+            "encrypted": lambda f: f.get("encrypted"),
+        }.get(view, lambda f: f["name"].lower().endswith(kinds.get(view, ())))
+        files = [f for f in all_files if keep(f) and q in f["name"].lower()]
+        scoped_folders = []
+    elif q:
         files = [f for f in all_files
                  if q in f["name"].lower()
                  or q in f.get("remote_path", "").lower()]
