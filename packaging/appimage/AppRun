@@ -1,0 +1,6 @@
+#!/bin/sh
+# AppRun entry point for the zzoDrive AppImage.
+# The PyInstaller bundle lives in usr/bin next to this script.
+set -e
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/bin/zzodrive" "$@"

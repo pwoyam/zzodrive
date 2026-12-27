@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=zzoDrive
+Comment=Turn your Telegram into a personal cloud drive
+Exec=zzodrive
+Icon=zzodrive
+Terminal=true
+Categories=Network;FileTransfer;
+Keywords=telegram;drive;cloud;storage;
+StartupNotify=false
