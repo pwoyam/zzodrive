@@ -91,16 +91,26 @@ Also included: light, dark and automatic themes, English and Persian, and a phon
 
 ## ⬇ Download
 
-Get the archive for your system, extract it and run `zzodrive` inside the folder.
+Get the archive for your system, extract it and run `zzodrive` inside the folder. On Linux you can also download the AppImage, make it executable and run it directly.
 
 | System | Archive |
 | :-- | :-- |
 | 🪟 Windows x64 | [zzodrive-windows-x64.zip](https://github.com/pwoyam/zzodrive/releases/latest/download/zzodrive-windows-x64.zip) |
 | 🐧 Linux x64 | [zzodrive-linux-x64.zip](https://github.com/pwoyam/zzodrive/releases/latest/download/zzodrive-linux-x64.zip) |
+| 🐧 Linux x64 (AppImage) | [zzodrive-linux-x64.AppImage](https://github.com/pwoyam/zzodrive/releases/latest/download/zzodrive-linux-x64.AppImage) |
 | 🍎 macOS Apple Silicon | [zzodrive-macos-arm64.zip](https://github.com/pwoyam/zzodrive/releases/latest/download/zzodrive-macos-arm64.zip) |
 | 🍎 macOS Intel | [zzodrive-macos-x64.zip](https://github.com/pwoyam/zzodrive/releases/latest/download/zzodrive-macos-x64.zip) |
 
 The macOS builds are not signed or notarized, so macOS may warn you on first launch.
+
+On Linux, run the AppImage from a terminal (it needs a terminal window to stay open while the app is running):
+
+```bash
+chmod +x zzodrive-linux-x64.AppImage
+./zzodrive-linux-x64.AppImage
+```
+
+If your system does not have FUSE installed, run it with `./zzodrive-linux-x64.AppImage --appimage-extract-and-run`.
 
 ## 🚀 Quick start
 
@@ -254,7 +264,7 @@ The computer needs free disk space for temporary copies, up to about three times
 
 1. در <code>@BotFather</code> یک ربات بسازید و توکن آن را بردارید.
 2. یک کانال خصوصی بسازید، ربات را ادمین کنید و آیدی کانال را بگیرید.
-3. برنامه را از <a href="https://github.com/pwoyam/zzodrive/releases/latest">صفحهٔ انتشارها</a> دانلود و اجرا کنید (یا از سورس با <code>start.sh</code> / <code>start.bat</code>).
+3. برنامه را از <a href="https://github.com/pwoyam/zzodrive/releases/latest">صفحهٔ انتشارها</a> دانلود و اجرا کنید (یا از سورس با <code>start.sh</code> / <code>start.bat</code>). کاربران لینوکس می‌توانند نسخهٔ <code dir="ltr">zzodrive-linux-x64.AppImage</code> را هم دانلود و مستقیم اجرا کنند.
 4. توکن و آیدی کانال را وارد کنید و یک بار برنامه را ببندید و دوباره باز کنید.
 
 **امکانات:** پوشه‌بندی، آپلود موازی، تقسیم فایل‌های بزرگ، رمزنگاری اختیاری، پیش‌نمایش و پخش، چند پروکسی، دستورهای ربات، دسترسی با گوشی و رابط فارسی.

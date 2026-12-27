@@ -29,3 +29,5 @@ Thumbs.db
 dist/
 build/
 zzodrive-macos-x64.zip
+*.AppImage
+AppDir/
