@@ -20,7 +20,7 @@ from .. import i18n
 def _safe_filename(name):
     """Sanitize a filename while keeping unicode (Persian, etc).
 
-    Only removes characters that are illegal on any OS: / \ : * ? " < > |
+    Only removes characters illegal on common operating systems, plus null/control characters.
     and null/control chars. Strips leading/trailing spaces and dots.
     """
     import re
