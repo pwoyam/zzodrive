@@ -30,4 +30,5 @@ dist/
 build/
 zzodrive-macos-x64.zip
 *.AppImage
+*.AppImage.zsync
 AppDir/
