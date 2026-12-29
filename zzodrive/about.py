@@ -11,7 +11,7 @@ PROJECT_LICENSE = "MIT"
 PROJECT_YEAR = "2026"
 
 # ---------- Creator info ----------
-# 👇 CHANGE THESE VALUES to your own.
+# CHANGE THESE VALUES to your own.
 CREATOR_NAME = "Pouya"  # <-- نام خودت
 CREATOR_USERNAME = "pwoyam"  # <-- یوزرنیم گیت‌هاب
 CREATOR_EMAIL = ""  # اختیاری

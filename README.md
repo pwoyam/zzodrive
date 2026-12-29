@@ -1,236 +1,291 @@
-# zzoDrive
-
 <p align="center">
-  <strong>Turn Telegram into your personal cloud drive.</strong><br>
-  A desktop app for uploading, organizing, and downloading files through your own Telegram bot and private channel.
+  <img src="docs/assets/banner.svg" alt="zzoDrive: your Telegram channel as a personal cloud drive" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/pwoyam/zzodrive/releases"><img src="https://img.shields.io/github/v/release/pwoyam/zzodrive?style=for-the-badge&color=2563eb" alt="Latest release"></a>
-  <a href="https://github.com/pwoyam/zzodrive/blob/main/LICENSE"><img src="https://img.shields.io/github/license/pwoyam/zzodrive?style=for-the-badge" alt="MIT License"></a>
-  <a href="https://github.com/pwoyam/zzodrive/stargazers"><img src="https://img.shields.io/github/stars/pwoyam/zzodrive?style=for-the-badge" alt="GitHub stars"></a>
-  <a href="https://github.com/pwoyam/zzodrive/releases"><img src="https://img.shields.io/github/downloads/pwoyam/zzodrive/total?style=for-the-badge" alt="Downloads"></a>
+  <a href="https://github.com/pwoyam/zzodrive/releases/latest"><img src="https://img.shields.io/github/v/release/pwoyam/zzodrive?style=flat-square&color=0a6fe0" alt="Latest release"></a>
+  <a href="https://github.com/pwoyam/zzodrive/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/pwoyam/zzodrive/tests.yml?branch=main&style=flat-square&label=tests" alt="Tests"></a>
+  <img src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.9+">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6c6c70?style=flat-square" alt="Windows, macOS, Linux">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-28c840?style=flat-square" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <a href="#-english">English</a> · <a href="#-فارسی">فارسی</a> · <a href="https://github.com/pwoyam/zzodrive/releases">Download</a>
+  <a href="#-download"><b>Download</b></a> &nbsp;|&nbsp;
+  <a href="#-quick-start"><b>Quick start</b></a> &nbsp;|&nbsp;
+  <a href="#-features"><b>Features</b></a> &nbsp;|&nbsp;
+  <a href="#-security"><b>Security</b></a> &nbsp;|&nbsp;
+  <a href="#-فارسی"><b>فارسی</b></a>
 </p>
 
----
+zzoDrive is an app that runs on your own computer and turns a Telegram channel into a file drive. You manage folders, uploads and previews in the browser, while a bot you own stores the files in your channel.
 
-## 🇬🇧 English
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/drive-dark.png">
+  <img src="docs/assets/drive-light.png" alt="The My Drive screen with folders and files" width="100%">
+</picture>
 
-### Your files. Your Telegram. Your control.
+## ✨ Features
 
-zzoDrive turns a Telegram bot and a private channel into a personal file-storage workflow. Manage your files from a clean, locally hosted web interface—without running a separate cloud-storage server.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-### What you can do
+### 📁 A drive that feels familiar
+Grid and list views, folders, drag-to-move, multi-select, context menus, search and sorting. Quick views for documents, photos, videos, music, archives and encrypted files.
 
-| Capability | Description |
-| --- | --- |
-| **File management** | Browse, organize, and search your stored files. |
-| **Drag & drop uploads** | Add files through the web interface. |
-| **Folder uploads** | Upload folders while preserving their directory structure. |
-| **Fast transfers** | Parallel transfer support with progress and speed information. |
-| **Optional file encryption** | Encrypt individual files before they are uploaded. |
-| **Proxy support** | Connect through MTProxy, SOCKS4, SOCKS5, or HTTP proxies. |
-| **Bilingual interface** | Use the interface in English or Persian (RTL). |
-| **Local web interface** | The app serves its interface on your own machine. |
+</td>
+<td width="50%" valign="top">
 
-### Get zzoDrive
+### ⚡ Built for large files
+Parallel uploads with retry and FloodWait handling. Files over 1.9 GB are split into parts and joined again on download.
 
-**The latest release is v2.2.0.** Pre-built packages are currently published for Windows x64 and Linux x64.
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🔐 Optional encryption
+Encrypt a file on your computer before it is uploaded, using AES-256 with tamper detection.
+
+</td>
+<td valign="top">
+
+### 👀 Preview and stream
+Open images and PDFs up to 50 MB, and play video and audio in the browser. Encrypted files must be downloaded first.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🌍 Proxy manager
+Save several proxies, test them and switch between them. MTProxy, SOCKS5, SOCKS4 and HTTP are supported.
+
+</td>
+<td valign="top">
+
+### 🤖 Bot commands
+Check stats, list, search and fetch files from a Telegram chat with your bot. Only the owner ID you set gets answers.
+
+</td>
+</tr>
+</table>
+
+Also included: light, dark and automatic themes, English and Persian, and a phone layout you can add to your home screen.
 
 <p align="center">
-  <a href="https://github.com/pwoyam/zzodrive/releases/latest"><img src="https://img.shields.io/badge/Download-Latest%20Release-2563eb?style=for-the-badge" alt="Download latest release"></a>
+  <img src="docs/assets/mobile-light.png" alt="Phone layout, English, light theme" width="31%">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/mobile-fa-dark.png" alt="Phone layout, Persian, dark theme" width="31%">
 </p>
 
-| Platform | Package |
-| --- | --- |
-| Windows x64 | `zzodrive-windows-x64.zip` |
-| Linux x64 | `zzodrive-linux-x64.zip` |
-| macOS | Run from source (instructions below). |
+## 🧭 How it works
 
-Download the package for your platform from [GitHub Releases](https://github.com/pwoyam/zzodrive/releases/latest), extract it, and launch the executable. Follow any platform-specific instructions shown in the release or included files.
+<p align="center">
+  <img src="docs/assets/how-it-works.svg" alt="Browser talks to the local zzoDrive server, which stores files in your Telegram channel" width="100%">
+</p>
 
-### Run from source
+> [!IMPORTANT]
+> The list of files is kept in `~/.zzodrive/` on your computer. Telegram bots cannot read a channel’s history, so zzoDrive **cannot rebuild this list** on a new machine or after an index reset. Back up that folder.
 
-**Requirements:** Python 3 and Git.
+There is no zzoDrive account or cloud subscription: the web interface is served locally, and Telegram is the transport and storage layer, with no third-party servers in between.
 
-**macOS / Linux**
+## ⬇ Download
+
+Get the archive for your system, extract it and run `zzodrive` inside the folder. On Linux you can also download the AppImage, make it executable and run it directly.
+
+| System | Archive |
+| :-- | :-- |
+| 🪟 Windows x64 | [zzodrive-windows-x64.zip](https://github.com/pwoyam/zzodrive/releases/latest/download/zzodrive-windows-x64.zip) |
+| 🐧 Linux x64 | [zzodrive-linux-x64.zip](https://github.com/pwoyam/zzodrive/releases/latest/download/zzodrive-linux-x64.zip) |
+| 🐧 Linux x64 (AppImage) | [zzodrive-linux-x64.AppImage](https://github.com/pwoyam/zzodrive/releases/latest/download/zzodrive-linux-x64.AppImage) |
+| 🍎 macOS Apple Silicon | [zzodrive-macos-arm64.zip](https://github.com/pwoyam/zzodrive/releases/latest/download/zzodrive-macos-arm64.zip) |
+| 🍎 macOS Intel | [zzodrive-macos-x64.zip](https://github.com/pwoyam/zzodrive/releases/latest/download/zzodrive-macos-x64.zip) |
+
+The macOS builds are not signed or notarized, so macOS may warn you on first launch.
+
+On Linux, run the AppImage from a terminal (it needs a terminal window to stay open while the app is running):
+
+```bash
+chmod +x zzodrive-linux-x64.AppImage
+./zzodrive-linux-x64.AppImage
+```
+
+If your system does not have FUSE installed, run it with `./zzodrive-linux-x64.AppImage --appimage-extract-and-run`.
+
+## 🚀 Quick start
+
+### 1. Prepare Telegram
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its **token**.
+2. Create a **private channel** and add the bot as an administrator that can post, edit and delete messages.
+3. Get the **channel ID** (it looks like `-1001234567890`), for example by forwarding a channel message to [@username_to_id_bot](https://t.me/username_to_id_bot).
+
+### 2. Start zzoDrive
+
+Run a release build, or run from source (needs Python 3.9+ and Git):
 
 ```bash
 git clone https://github.com/pwoyam/zzodrive.git
 cd zzodrive
-bash install.sh
-./start.sh
+bash start.sh        # macOS / Linux, installs dependencies on first run
 ```
-
-**Windows**
 
 ```bat
-git clone https://github.com/pwoyam/zzodrive.git
-cd zzodrive
-install.bat
-start.bat
+start.bat            :: Windows, installs dependencies on first run
 ```
 
-The local interface opens at:
+### 3. Connect
 
+Your browser opens automatically (port `8765`, or the next free one). Enter the token and channel ID. The password and proxy are optional. **Restart the app once after this first setup** so that live sync starts.
+
+To use bot commands, add your numeric Telegram ID (from [@userinfobot](https://t.me/userinfobot)) under **Settings → Telegram Owner ID**.
+
+## 📱 Use it from your phone
+
+With the phone and computer on the same Wi-Fi, start in LAN mode:
+
+```bash
+bash start-mobile.sh     # macOS / Linux
+start-mobile.bat         # Windows (run install.bat first)
+python run.py --mobile   # or directly; ZZODRIVE_LAN=1 also works
 ```
-http://127.0.0.1:8765
+
+The terminal prints a link containing an access token. Open it on your phone.
+
+> [!WARNING]
+> LAN mode uses plain HTTP, so use it only on a network you trust. Do not forward the port to the internet. Do not press **Disable LAN access** while running in LAN mode: it removes the token check while the server is still open to the network. Close the app and start it normally instead.
+
+## 🤖 Bot commands
+
+| Command | What it does |
+| :-- | :-- |
+| `/stats` | File count, total size, encrypted and split files |
+| `/list 20` | Latest files (15 by default, 50 at most) |
+| `/search report` | Search by name or path |
+| `/get 123` | Send a file by ID (split files: use the web app) |
+| `/help` | Show the commands |
+
+## 🌍 Proxy
+
+```text
+tg://proxy?server=HOST&port=443&secret=SECRET
+mtproxy://HOST:443?secret=SECRET
+socks5://user:pass@127.0.0.1:1080
+socks4://127.0.0.1:1080
+http://127.0.0.1:8080
 ```
 
-### First-time setup
+FakeTLS MTProxy (secrets starting with `ee`) is not supported.
 
-You need a Telegram bot and a private channel. Keep your bot token private.
+## 🔐 Security
 
-1. **Create a bot.** Open [@BotFather](https://t.me/BotFather), send `/newbot`, follow the prompts, and copy the token.
-2. **Create a private channel.** Create a Telegram private channel and add your bot as an administrator with permission to post messages.
-3. **Find the channel ID.** Use a trusted method to obtain the channel's numeric ID.
-4. **Configure zzoDrive.** Enter the bot token and channel ID in the setup screen.
-5. **Optional: configure a proxy.** If your network requires one, enter an MTProxy, SOCKS, or HTTP proxy URL.
-6. **Optional: set an encryption password.** Enable file encryption and choose a strong, unique password.
+| | |
+| :-- | :-- |
+| **Cipher** | AES-256-CTR with HMAC-SHA256, checked before decrypting |
+| **Key derivation** | PBKDF2-HMAC-SHA256 (600,000 iterations), then HKDF-SHA256 for separate encryption and authentication keys |
+| **Per file** | Random salt and IV |
+| **Default access** | Server listens on `127.0.0.1` only |
 
-Start zzoDrive and connect. You can then begin uploading and managing files.
+Know the limits:
 
-> **Important:** Never share your bot token. Anyone who obtains it may be able to control your bot. Treat your encryption password as irreplaceable: files encrypted with a lost password may not be recoverable.
+- Encryption is **off by default**; turn it on in the upload window.
+- File **contents** are encrypted. File names and folder paths stay visible in the channel.
+- The password, bot token and proxy settings are stored **unencrypted** in `~/.zzodrive/`. Protect your user account.
+- If you lose or change the password, files encrypted with the old one cannot be opened.
+- The app ships with the public Telegram Desktop API credentials. You can set your own from [my.telegram.org](https://my.telegram.org) in Settings.
+- Files encrypted with the legacy v1 format (PBKDF2, 200,000 iterations) remain readable; newly encrypted files always use the v2 format above.
 
-### File encryption
+## 🛠 Development
 
-Encryption is optional and is applied per file. The current v2 format uses:
+```bash
+pip install -r requirements.txt pytest
+pytest                                   # run the tests
 
-- **AES-256-CTR** for file encryption.
-- **HMAC-SHA256** to authenticate the encrypted file and detect tampering.
-- **PBKDF2-HMAC-SHA256** with 600,000 iterations for key derivation.
-- **HKDF-SHA256** to derive separate encryption and authentication keys.
-- A per-file random salt and initialization vector.
+pip install "pyinstaller>=6.0.0"
+pyinstaller --clean --noconfirm zzodrive.spec   # output in dist/
+```
 
-Legacy v1 encrypted files remain readable by the application. The v1 format uses the legacy 200,000-iteration PBKDF2 derivation.
+<details>
+<summary><b>Project layout</b></summary>
 
-**Security note:** Keep your password safe and maintain independent backups of important files. Encryption does not protect files while they are open on your computer, and your Telegram account and bot credentials should also be secured.
+```text
+zzodrive/
+├── run.py                  # launcher
+└── zzodrive/
+    ├── telegram_client.py  # upload, download, delete, captions
+    ├── client_manager.py   # one persistent Telegram connection
+    ├── fast_upload.py      # parallel and resumable upload
+    ├── chunker.py          # split and merge large files
+    ├── crypto.py           # encryption format
+    ├── index.py            # SQLite file index
+    ├── folders.py          # virtual folders
+    ├── sync_watcher.py     # picks up new channel files
+    ├── bot_commands.py     # owner-only bot commands
+    ├── proxy.py, proxies.py
+    ├── auth.py, config.py
+    └── web/                # Flask app, templates, CSS, JavaScript
+```
 
-### Privacy and architecture
+</details>
 
-- The web interface is hosted locally by zzoDrive.
-- Telegram is used as the file transport and storage layer.
-- There is no separate zzoDrive cloud-storage account or subscription service.
-- Review the source code and configure your Telegram bot/channel permissions according to your needs.
+## ❔ Troubleshooting
 
-### License
+<details>
+<summary><b>Files posted to the channel do not appear</b></summary>
+<br>
 
-zzoDrive is distributed under the [MIT License](LICENSE).
+Restart the app, especially after first setup or a proxy change. Only files posted while zzoDrive is running are reliably picked up.
+</details>
 
----
+<details>
+<summary><b>Telegram does not connect</b></summary>
+<br>
+
+Check the bot token, the channel ID and the bot’s admin rights. If Telegram is blocked on your network, add a proxy and test it.
+</details>
+
+<details>
+<summary><b>A large upload fails</b></summary>
+<br>
+
+The computer needs free disk space for temporary copies, up to about three times the file size for large encrypted files. Retrying an unencrypted upload within 12 hours resumes the parts already sent.
+</details>
+
+## 🤝 Contributing
+
+[Issues](https://github.com/pwoyam/zzodrive/issues) and pull requests are welcome. Fork the repository, make a focused change, run the tests and open a pull request.
 
 ## 🇮🇷 فارسی
 
-### تلگرام شما، فضای ذخیره‌سازی شخصی شما
+<div dir="rtl">
 
-**zzoDrive** یک برنامه دسکتاپ است که با استفاده از ربات و کانال خصوصی تلگرام، یک فضای ذخیره‌سازی شخصی در اختیار شما قرار می‌دهد. فایل‌ها را از طریق یک رابط وب محلی آپلود، دسته‌بندی، جست‌وجو و دانلود کنید؛ بدون نیاز به راه‌اندازی یک سرور ابری جداگانه.
+**zzoDrive** برنامه‌ای است که روی کامپیوتر خودتان اجرا می‌شود و یک کانال تلگرام را به درایو شخصی تبدیل می‌کند.
 
-### امکانات
+**شروع سریع**
 
-| قابلیت | توضیح |
-| --- | --- |
-| **مدیریت فایل‌ها** | مشاهده، مرتب‌سازی و جست‌وجوی فایل‌ها |
-| **آپلود با کشیدن و رها کردن** | افزودن فایل از طریق رابط کاربری |
-| **آپلود پوشه** | حفظ ساختار پوشه‌ها هنگام آپلود |
-| **انتقال سریع** | پشتیبانی از انتقال موازی همراه با نمایش وضعیت و سرعت |
-| **رمزنگاری اختیاری فایل** | رمزنگاری جداگانه‌ی هر فایل پیش از آپلود |
-| **پشتیبانی از پروکسی** | MTProxy، SOCKS4، SOCKS5 و HTTP |
-| **رابط دوزبانه** | فارسی با چینش راست‌به‌چپ و انگلیسی |
-| **رابط وب محلی** | اجرای رابط کاربری روی کامپیوتر خودتان |
+1. در <code>@BotFather</code> یک ربات بسازید و توکن آن را بردارید.
+2. یک کانال خصوصی بسازید، ربات را ادمین کنید و آیدی کانال را بگیرید.
+3. برنامه را از <a href="https://github.com/pwoyam/zzodrive/releases/latest">صفحهٔ انتشارها</a> دانلود و اجرا کنید (یا از سورس با <code>start.sh</code> / <code>start.bat</code>). کاربران لینوکس می‌توانند نسخهٔ <code dir="ltr">zzodrive-linux-x64.AppImage</code> را هم دانلود و مستقیم اجرا کنند.
+4. توکن و آیدی کانال را وارد کنید و یک بار برنامه را ببندید و دوباره باز کنید.
 
-### دانلود
+**امکانات:** پوشه‌بندی، آپلود موازی، تقسیم فایل‌های بزرگ، رمزنگاری اختیاری، پیش‌نمایش و پخش، چند پروکسی، دستورهای ربات، دسترسی با گوشی و رابط فارسی.
 
-**آخرین نسخه منتشرشده v2.2.0 است.** در حال حاضر فایل‌های اجرایی ویندوز x64 و لینوکس x64 برای این نسخه منتشر شده‌اند.
+**حتماً بدانید**
 
-| سیستم‌عامل | فایل |
-| --- | --- |
-| ویندوز x64 | `zzodrive-windows-x64.zip` |
-| لینوکس x64 | `zzodrive-linux-x64.zip` |
-| macOS | اجرای برنامه از سورس طبق راهنمای پایین |
+- فهرست فایل‌ها در پوشهٔ <code dir="ltr">~/.zzodrive</code> روی کامپیوتر شماست و از تلگرام بازسازی نمی‌شود؛ از آن نسخهٔ پشتیبان بگیرید.
+- رمزنگاری به‌صورت پیش‌فرض خاموش است و نام فایل‌ها و پوشه‌ها را پنهان نمی‌کند.
+- حالت دسترسی از گوشی فقط برای شبکه‌های مطمئن است.
+- رمزنگاری از AES-256-CTR همراه با HMAC-SHA256 و مشتق‌سازی کلید با PBKDF2-HMAC-SHA256 (۶۰۰٬۰۰۰ تکرار) و سپس HKDF-SHA256 استفاده می‌کند. فایل‌های رمزنگاری‌شده با قالب قدیمی v1 (۲۰۰٬۰۰۰ تکرار) هنوز خوانده می‌شوند.
+- zzoDrive حساب ابری یا اشتراک جداگانه ندارد؛ رابط وب به‌صورت محلی اجرا می‌شود و تلگرام لایهٔ انتقال و ذخیره‌سازی فایل‌هاست.
 
-برای دریافت فایل‌ها به [صفحه آخرین انتشارها](https://github.com/pwoyam/zzodrive/releases/latest) بروید.
-
-### اجرا از روی سورس
-
-**پیش‌نیاز:** Python 3 و Git
-
-**مک / لینوکس**
-
-```bash
-git clone https://github.com/pwoyam/zzodrive.git
-cd zzodrive
-bash install.sh
-./start.sh
-```
-
-**ویندوز**
-
-```bat
-git clone https://github.com/pwoyam/zzodrive.git
-cd zzodrive
-install.bat
-start.bat
-```
-
-پس از اجرا، رابط کاربری در آدرس زیر در دسترس خواهد بود:
-
-```
-http://127.0.0.1:8765
-```
-
-### راه‌اندازی اولیه
-
-برای استفاده به یک ربات و یک کانال خصوصی تلگرام نیاز دارید.
-
-۱. **ساخت ربات:** به [@BotFather](https://t.me/BotFather) پیام بدهید، دستور `/newbot` را ارسال کنید و توکن ربات را دریافت کنید.
-
-۲. **ساخت کانال خصوصی:** یک کانال خصوصی بسازید و ربات را با دسترسی ارسال پیام به‌عنوان ادمین به آن اضافه کنید.
-
-۳. **دریافت شناسه کانال:** شناسه عددی کانال را با یک روش معتبر به دست آورید.
-
-۴. **اتصال در zzoDrive:** توکن ربات و شناسه کانال را در صفحه راه‌اندازی وارد کنید.
-
-۵. **پروکسی (اختیاری):** در صورت نیاز، آدرس پروکسی MTProxy، SOCKS یا HTTP را وارد کنید.
-
-۶. **رمزنگاری (اختیاری):** برای رمزنگاری فایل‌ها یک رمز قوی و منحصربه‌فرد انتخاب کنید.
-
-پس از اتصال، می‌توانید آپلود و مدیریت فایل‌ها را شروع کنید.
-
-> **نکته امنیتی:** توکن ربات را در اختیار دیگران قرار ندهید. اگر رمزنگاری را فعال می‌کنید، رمز عبور را در جای امن نگه دارید؛ فایل‌هایی که با رمز فراموش‌شده رمزنگاری شده‌اند ممکن است قابل بازیابی نباشند.
-
-### جزئیات رمزنگاری
-
-رمزنگاری برای هر فایل اختیاری است. قالب فعلی v2 از موارد زیر استفاده می‌کند:
-
-- **AES-256-CTR** برای رمزنگاری فایل
-- **HMAC-SHA256** برای احراز اصالت و تشخیص دست‌کاری فایل رمزنگاری‌شده
-- **PBKDF2-HMAC-SHA256** با ۶۰۰٬۰۰۰ تکرار برای مشتق‌سازی کلید
-- **HKDF-SHA256** برای تولید کلیدهای جداگانه رمزنگاری و احراز اصالت
-- Salt و IV تصادفی و مستقل برای هر فایل
-
-فایل‌های رمزنگاری‌شده با قالب قدیمی v1 نیز همچنان قابل خواندن هستند. این نسخه از PBKDF2 با ۲۰۰٬۰۰۰ تکرار استفاده می‌کند.
-
-**توصیه امنیتی:** از رمز قوی استفاده کنید و از فایل‌های مهم نسخه پشتیبان مستقل داشته باشید. رمزنگاری، فایل‌ها را هنگام باز بودن روی کامپیوتر شما محافظت نمی‌کند؛ امنیت اکانت تلگرام و توکن ربات نیز اهمیت دارد.
-
-### حریم خصوصی و معماری
-
-- رابط وب توسط خود zzoDrive و به‌صورت محلی اجرا می‌شود.
-- تلگرام لایه انتقال و ذخیره‌سازی فایل‌هاست.
-- برای zzoDrive به حساب ابری یا اشتراک جداگانه نیاز ندارید.
-- کد منبع پروژه در دسترس است؛ سطح دسترسی ربات و کانال تلگرام را با دقت تنظیم کنید.
-
-### مجوز
-
-این پروژه تحت [مجوز MIT](LICENSE) منتشر شده است.
+</div>
 
 ---
 
 <p align="center">
-  Made with care by <a href="https://github.com/pwoyam">pwoyam</a>
-  <br>
-  If zzoDrive is useful to you, consider giving the project a ⭐.
+  <img src="zzodrive/web/static/images/icon-192.png" alt="" width="48"><br>
+  Made by <a href="https://github.com/pwoyam">Pouya</a> · <a href="https://t.me/pwoyam">Telegram</a> · <a href="LICENSE">MIT License</a><br>
+  <sub>If zzoDrive is useful to you, a ⭐ helps. zzoDrive is not affiliated with Telegram.</sub>
 </p>
