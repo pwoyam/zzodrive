@@ -89,6 +89,8 @@ Also included: light, dark and automatic themes, English and Persian, and a phon
 > [!IMPORTANT]
 > The list of files is kept in `~/.zzodrive/` on your computer. Telegram bots cannot read a channel’s history, so zzoDrive **cannot rebuild this list** on a new machine or after an index reset. Back up that folder.
 
+There is no zzoDrive account or cloud subscription: the web interface is served locally, and Telegram is the transport and storage layer, with no third-party servers in between.
+
 ## ⬇ Download
 
 Get the archive for your system, extract it and run `zzodrive` inside the folder. On Linux you can also download the AppImage, make it executable and run it directly.
@@ -182,7 +184,7 @@ FakeTLS MTProxy (secrets starting with `ee`) is not supported.
 | | |
 | :-- | :-- |
 | **Cipher** | AES-256-CTR with HMAC-SHA256, checked before decrypting |
-| **Key derivation** | PBKDF2-HMAC-SHA256 (600,000 iterations), then HKDF |
+| **Key derivation** | PBKDF2-HMAC-SHA256 (600,000 iterations), then HKDF-SHA256 for separate encryption and authentication keys |
 | **Per file** | Random salt and IV |
 | **Default access** | Server listens on `127.0.0.1` only |
 
@@ -193,6 +195,7 @@ Know the limits:
 - The password, bot token and proxy settings are stored **unencrypted** in `~/.zzodrive/`. Protect your user account.
 - If you lose or change the password, files encrypted with the old one cannot be opened.
 - The app ships with the public Telegram Desktop API credentials. You can set your own from [my.telegram.org](https://my.telegram.org) in Settings.
+- Files encrypted with the legacy v1 format (PBKDF2, 200,000 iterations) remain readable; newly encrypted files always use the v2 format above.
 
 ## 🛠 Development
 
@@ -274,6 +277,8 @@ The computer needs free disk space for temporary copies, up to about three times
 - فهرست فایل‌ها در پوشهٔ <code dir="ltr">~/.zzodrive</code> روی کامپیوتر شماست و از تلگرام بازسازی نمی‌شود؛ از آن نسخهٔ پشتیبان بگیرید.
 - رمزنگاری به‌صورت پیش‌فرض خاموش است و نام فایل‌ها و پوشه‌ها را پنهان نمی‌کند.
 - حالت دسترسی از گوشی فقط برای شبکه‌های مطمئن است.
+- رمزنگاری از AES-256-CTR همراه با HMAC-SHA256 و مشتق‌سازی کلید با PBKDF2-HMAC-SHA256 (۶۰۰٬۰۰۰ تکرار) و سپس HKDF-SHA256 استفاده می‌کند. فایل‌های رمزنگاری‌شده با قالب قدیمی v1 (۲۰۰٬۰۰۰ تکرار) هنوز خوانده می‌شوند.
+- zzoDrive حساب ابری یا اشتراک جداگانه ندارد؛ رابط وب به‌صورت محلی اجرا می‌شود و تلگرام لایهٔ انتقال و ذخیره‌سازی فایل‌هاست.
 
 </div>
 
