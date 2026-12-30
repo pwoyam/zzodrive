@@ -111,6 +111,18 @@ jobs:
         run: |
           Compress-Archive -Path dist/zzodrive -DestinationPath "${env:ARTIFACT}.zip"
 
+      - name: Build Linux AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          ARTIFACT: ${{ matrix.artifact }}
+        run: |
+          python packaging/appimage/build_appimage.py dist/zzodrive "${ARTIFACT}.AppImage"
+          test -s "${ARTIFACT}.AppImage"
+          test -s "${ARTIFACT}.AppImage.zsync"
+          echo "AppImage files:"
+          ls -lh "${ARTIFACT}.AppImage" "${ARTIFACT}.AppImage.zsync"
+
       - name: Verify archive
         shell: bash
         env:
@@ -120,11 +132,55 @@ jobs:
           echo "Archive size:"
           ls -lh "${ARTIFACT}.zip"
 
+      - name: Smoke test Linux AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          ARTIFACT: ${{ matrix.artifact }}
+        run: |
+          set -euo pipefail
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export HOME="${RUNNER_TEMP}/zzodrive-appimage-home"
+          mkdir -p "${HOME}"
+          setsid "./${ARTIFACT}.AppImage" > appimage-smoke.log 2>&1 &
+          app_pid=$!
+          trap 'kill -- "-${app_pid}" 2>/dev/null || true' EXIT
+          url=""
+          for _ in $(seq 1 20); do
+            for port in $(seq 8765 8814); do
+              if curl -fsS --max-time 1 -o /dev/null "http://127.0.0.1:${port}/" 2>/dev/null; then
+                url="http://127.0.0.1:${port}/"
+                break 2
+              fi
+            done
+            if ! kill -0 "${app_pid}" 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          cat appimage-smoke.log || true
+          if [ -z "${url}" ]; then
+            echo "AppImage did not start its web server"
+            exit 1
+          fi
+          echo "AppImage server responded at ${url}"
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.artifact }}.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload AppImage artifacts
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}-appimage
+          path: |
+            ${{ matrix.artifact }}.AppImage
+            ${{ matrix.artifact }}.AppImage.zsync
           if-no-files-found: error
           retention-days: 30
 
@@ -148,9 +204,14 @@ jobs:
         run: |
           ls -lh release-assets/
           test "$(find release-assets -maxdepth 1 -name '*.zip' | wc -l)" -eq 4
+          test "$(find release-assets -maxdepth 1 -name '*.AppImage' | wc -l)" -eq 1
+          test "$(find release-assets -maxdepth 1 -name '*.AppImage.zsync' | wc -l)" -eq 1
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          files: release-assets/*.zip
+          files: |
+            release-assets/*.zip
+            release-assets/*.AppImage
+            release-assets/*.AppImage.zsync
           fail_on_unmatched_files: true
