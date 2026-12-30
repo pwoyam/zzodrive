@@ -99,7 +99,7 @@ def open_browser_later():
 def main():
     print()
     print("=" * 60)
-    print("         🚀  zzoDrive v3.0.0 is starting")
+    print("         🚀  zzoDrive v3.0.1 is starting")
     print("=" * 60)
     print()
 
