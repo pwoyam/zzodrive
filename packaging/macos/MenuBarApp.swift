@@ -12,7 +12,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var openMenuItem: NSMenuItem!
     private var copyMenuItem: NSMenuItem!
     private var mountMenuItem: NSMenuItem!
+    private var autoMountMenuItem: NSMenuItem!
     private var copyDavMenuItem: NSMenuItem!
+    private var launchAtLoginMenuItem: NSMenuItem!
     private var restartMenuItem: NSMenuItem!
     private var dataFolderMenuItem: NSMenuItem!
 
@@ -27,6 +29,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private let defaultPort = 8765
     private let scanUpperBound = 8790
+    private static let autoMountKey = "zzodrive.autoMount"
+    private static let launchAgentLabel = "ir.m38d1.zzodrive.login"
+
+    private var autoMountEnabled: Bool {
+        if UserDefaults.standard.object(forKey: Self.autoMountKey) == nil { return true }
+        return UserDefaults.standard.bool(forKey: Self.autoMountKey)
+    }
+
+    private var launchAgentURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/LaunchAgents")
+            .appendingPathComponent("\(Self.launchAgentLabel).plist")
+    }
+
+    private var launchAtLoginEnabled: Bool {
+        FileManager.default.fileExists(atPath: launchAgentURL.path)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -45,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.isReady = true
                     self.ownsServer = false
                     self.updateMenu()
+                    self.autoMountIfNeeded()
                     self.openDashboard()
                 } else {
                     self.pendingOpen = true
@@ -99,10 +119,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mountMenuItem.target = self
         menu.addItem(mountMenuItem)
 
+        autoMountMenuItem = NSMenuItem(title: "مانت خودکار در Finder", action: #selector(toggleAutoMount), keyEquivalent: "")
+        autoMountMenuItem.target = self
+        menu.addItem(autoMountMenuItem)
+
         copyDavMenuItem = NSMenuItem(title: "کپی آدرس WebDAV", action: #selector(copyDavURL), keyEquivalent: "")
         copyDavMenuItem.target = self
         menu.addItem(copyDavMenuItem)
         menu.addItem(.separator())
+
+        launchAtLoginMenuItem = NSMenuItem(title: "اجرا در شروع سیستم", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+        launchAtLoginMenuItem.target = self
+        menu.addItem(launchAtLoginMenuItem)
 
         restartMenuItem = NSMenuItem(title: "شروع مجدد سرور", action: #selector(restartServer), keyEquivalent: "r")
         restartMenuItem.target = self
@@ -137,7 +165,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openMenuItem.isEnabled = ready || ownsServer
         copyMenuItem.isEnabled = ready
         mountMenuItem.isEnabled = ready
+        autoMountMenuItem.state = autoMountEnabled ? .on : .off
         copyDavMenuItem.isEnabled = ready
+        launchAtLoginMenuItem.state = launchAtLoginEnabled ? .on : .off
         let canRestart = ownsServer || (!ready && serverProcess == nil)
         restartMenuItem.isEnabled = canRestart
         restartMenuItem.title = ownsServer ? "شروع مجدد سرور" : "راه‌اندازی سرور"
@@ -244,6 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.port = p
                     self.isReady = true
                     self.updateMenu()
+                    self.autoMountIfNeeded()
                     if self.pendingOpen {
                         self.pendingOpen = false
                         self.openDashboard()
@@ -306,22 +337,110 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pb.setString(text, forType: .string)
     }
 
-    @objc private func mountInFinder() {
-        guard isReady else { return }
+    @discardableResult
+    private func mountDrive(showErrors: Bool = true) -> Bool {
+        guard isReady else { return false }
+        if Self.isDriveMounted(port: port) { return true }
         let url = "http://127.0.0.1:\(port)/dav/"
         let script = "tell application \"Finder\" to mount volume \"\(url)\""
         var errorInfo: NSDictionary?
-        if let appleScript = NSAppleScript(source: script) {
-            appleScript.executeAndReturnError(&errorInfo)
+        guard let appleScript = NSAppleScript(source: script) else {
+            if showErrors { showMountError(message: "ساخت اسکریپت اتصال ممکن نشد.", url: url) }
+            return false
         }
+        appleScript.executeAndReturnError(&errorInfo)
         if let errorInfo = errorInfo {
-            let alert = NSAlert()
-            alert.messageText = "اتصال درایو در Finder انجام نشد"
-            alert.informativeText = (errorInfo[NSAppleScript.errorMessage] as? String)
-                ?? "می‌توانی دستی از منوی Finder → Go → Connect to Server آدرس \(url) را وارد کنی."
-            alert.alertStyle = .warning
-            alert.runModal()
+            if showErrors {
+                let message = (errorInfo[NSAppleScript.errorMessage] as? String)
+                    ?? "اتصال به درایو انجام نشد."
+                showMountError(message: message, url: url)
+            }
+            return false
         }
+        return true
+    }
+
+    private func showMountError(message: String, url: String) {
+        let alert = NSAlert()
+        alert.messageText = "اتصال درایو در Finder انجام نشد"
+        alert.informativeText = "\(message)\nمی‌توانی دستی از منوی Finder → Go → Connect to Server آدرس \(url) را وارد کنی."
+        alert.alertStyle = .warning
+        alert.runModal()
+    }
+
+    @objc private func mountInFinder() {
+        _ = mountDrive(showErrors: true)
+    }
+
+    private func autoMountIfNeeded() {
+        guard autoMountEnabled, isReady, !Self.isDriveMounted(port: port) else { return }
+        // Let the menu/status finish updating before Finder starts connecting.
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.isReady, self.autoMountEnabled else { return }
+            _ = self.mountDrive(showErrors: true)
+        }
+    }
+
+    @objc private func toggleAutoMount() {
+        UserDefaults.standard.set(!autoMountEnabled, forKey: Self.autoMountKey)
+        updateMenu()
+        if autoMountEnabled {
+            autoMountIfNeeded()
+        }
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        let fm = FileManager.default
+        let url = launchAgentURL
+        if launchAtLoginEnabled {
+            do {
+                try fm.removeItem(at: url)
+            } catch {
+                showLaunchAgentError(error)
+            }
+        } else {
+            let bundleID = Bundle.main.bundleIdentifier ?? "ir.m38d1.zzodrive"
+            let plist: [String: Any] = [
+                "Label": Self.launchAgentLabel,
+                "ProgramArguments": ["/usr/bin/open", "-b", bundleID],
+                "RunAtLoad": true,
+                "ProcessType": "Interactive",
+                "LimitLoadToSessionType": "Aqua",
+            ]
+            do {
+                try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                try data.write(to: url, options: .atomic)
+            } catch {
+                showLaunchAgentError(error)
+            }
+        }
+        updateMenu()
+    }
+
+    private func showLaunchAgentError(_ error: Error) {
+        let alert = NSAlert()
+        alert.messageText = "تنظیم اجرای خودکار ممکن نشد"
+        alert.informativeText = error.localizedDescription
+        alert.alertStyle = .warning
+        alert.runModal()
+    }
+
+    private static func isDriveMounted(port: Int) -> Bool {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/sbin/mount")
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = Pipe()
+        do {
+            try proc.run()
+        } catch {
+            return false
+        }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        proc.waitUntilExit()
+        guard let output = String(data: data, encoding: .utf8) else { return false }
+        return output.contains("127.0.0.1:\(port)/dav") || output.contains("localhost:\(port)/dav")
     }
 
     @objc private func restartServer() {

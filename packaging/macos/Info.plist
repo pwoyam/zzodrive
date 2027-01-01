@@ -26,6 +26,8 @@
     <true/>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>برای اتصال درایو zzoDrive در Finder</string>
     <key>NSHumanReadableCopyright</key>
     <string>zzoDrive — personal Telegram cloud drive</string>
 </dict>
