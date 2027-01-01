@@ -258,3 +258,67 @@ def detect_version(path: Path):
         return None
     except OSError:
         return None
+
+
+# ---------- Encrypted names / paths (v3 feature) ----------
+
+NAME_TOKEN_PREFIX = "zzn1:"
+NAME_PBKDF2_ITER = 100_000
+
+
+def _derive_name_key(password: str, salt: bytes) -> bytes:
+    kdf = PBKDF2HMAC(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=salt,
+        iterations=NAME_PBKDF2_ITER,
+    )
+    return kdf.derive(password.encode("utf-8"))
+
+
+def encrypt_text(text: str, password: str) -> str:
+    """Encrypt a short UTF-8 string (file name / path) into a compact token.
+
+    Uses AES-256-GCM with a random salt and nonce. The returned token starts
+    with ``zzn1:`` so it can be recognised in Telegram captions.
+    """
+    import base64
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    salt = secrets.token_bytes(SALT_LEN)
+    nonce = secrets.token_bytes(12)
+    key = _derive_name_key(password, salt)
+    ct = AESGCM(key).encrypt(nonce, text.encode("utf-8"), None)
+    raw = salt + nonce + ct
+    token = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    return NAME_TOKEN_PREFIX + token
+
+
+def is_encrypted_name(value: str) -> bool:
+    return isinstance(value, str) and value.startswith(NAME_TOKEN_PREFIX)
+
+
+def decrypt_text(token: str, password: str) -> str:
+    """Decrypt a token created by encrypt_text(). Raises ValueError on failure."""
+    import base64
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    if not is_encrypted_name(token):
+        raise ValueError("Not an encrypted name token")
+    body = token[len(NAME_TOKEN_PREFIX):]
+    pad = "=" * (-len(body) % 4)
+    try:
+        raw = base64.urlsafe_b64decode(body + pad)
+    except Exception as e:
+        raise ValueError("Invalid encrypted name token") from e
+    if len(raw) < SALT_LEN + 12 + 16:
+        raise ValueError("Truncated encrypted name token")
+    salt = raw[:SALT_LEN]
+    nonce = raw[SALT_LEN:SALT_LEN + 12]
+    ct = raw[SALT_LEN + 12:]
+    key = _derive_name_key(password, salt)
+    try:
+        plain = AESGCM(key).decrypt(nonce, ct, None)
+    except Exception as e:
+        raise ValueError("Could not decrypt name (wrong password?)") from e
+    return plain.decode("utf-8")

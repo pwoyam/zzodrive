@@ -76,6 +76,9 @@ def _lan_locked_response(api=False):
 
 def check_auth():
     """Return None if OK, or a Response to send back."""
+    # Public share links have their own token/code checks (see /s/<token>).
+    if request.path == "/s" or request.path.startswith("/s/"):
+        return None
     if not is_lan_mode():
         # Fail closed: if the server is bound to the LAN and no token exists,
         # remote clients are rejected. Localhost (the owner's computer) still works.

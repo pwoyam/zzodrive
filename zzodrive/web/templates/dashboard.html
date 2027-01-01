@@ -201,6 +201,22 @@
           <span class="settings-tab-icon" style="--ic:#0a6fe0"><svg><use href="#i-cloud"/></svg></span>
           <span class="settings-tab-label">{{ t('backup_title') }}</span>
         </button>
+        <button type="button" class="settings-tab" data-tab="trash" onclick="settingsTab('trash')">
+          <span class="settings-tab-icon" style="--ic:#c92a2a"><svg><use href="#i-trash"/></svg></span>
+          <span class="settings-tab-label">{{ 'Trash' if not is_rtl else 'زباله‌دان' }}</span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="shares" onclick="settingsTab('shares')">
+          <span class="settings-tab-icon" style="--ic:#0a6fe0"><svg><use href="#i-link"/></svg></span>
+          <span class="settings-tab-label">{{ 'Share links' if not is_rtl else 'پیوندهای اشتراک' }}</span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="sync" onclick="settingsTab('sync')">
+          <span class="settings-tab-icon" style="--ic:#28c840"><svg><use href="#i-refresh"/></svg></span>
+          <span class="settings-tab-label">{{ 'Local folder sync' if not is_rtl else 'همگام‌سازی پوشه محلی' }}</span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="maintenance" onclick="settingsTab('maintenance')">
+          <span class="settings-tab-icon" style="--ic:#f59e0b"><svg><use href="#i-cpu"/></svg></span>
+          <span class="settings-tab-label">{{ 'Maintenance' if not is_rtl else 'تعمیر و بازسازی' }}</span>
+        </button>
         <button type="button" class="settings-tab" data-tab="danger" onclick="settingsTab('danger')">
           <span class="settings-tab-icon" style="--ic:#c92a2a"><svg><use href="#i-trash"/></svg></span>
           <span class="settings-tab-label">{{ t('settings_danger_title') }}</span>
@@ -225,6 +241,16 @@
               <button class="btn btn-primary" onclick="savePassword()">{{ t('btn_save') }}</button>
             </div>
             <button class="btn btn-ghost" onclick="clearPassword()" style="margin-top:8px;">{{ t('btn_clear_pwd') }}</button>
+          </div>
+          <div class="settings-card">
+            <label class="settings-field-row" style="cursor:pointer;">
+              <div>
+                <div class="settings-field-label">{{ 'Encrypt file names' if not is_rtl else 'رمزگذاری نام فایل‌ها' }}</div>
+                <p class="muted" style="font-size:12px;margin:4px 0 0;">{{ 'Hide paths in channel captions for encrypted uploads.' if not is_rtl else 'مسیر فایل‌های رمزشده در کپشن کانال پنهان می‌شود.' }}</p>
+              </div>
+              <input type="checkbox" role="switch" class="switch" id="encrypt-names-toggle" onchange="saveEncryptNames(this.checked)">
+            </label>
+            <p id="keychain-status" class="muted" style="font-size:12px;margin-top:10px;"></p>
           </div>
         </div>
 
@@ -347,6 +373,80 @@
           </div>
         </div>
 
+        <div class="settings-pane" data-pane="trash">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#c92a2a"><svg><use href="#i-trash"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ 'Trash' if not is_rtl else 'زباله‌دان' }}</h2>
+              <p class="settings-pane-desc">{{ 'Deleted files are kept here before being removed permanently.' if not is_rtl else 'فایل‌های حذف‌شده تا پاک‌سازی نهایی اینجا نگه داشته می‌شوند.' }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+              <span class="muted" style="font-size:12px;" id="trash-retention-note"></span>
+              <button type="button" class="btn btn-danger" onclick="emptyTrash()">{{ 'Empty trash' if not is_rtl else 'خالی کردن زباله‌دان' }}</button>
+            </div>
+            <div id="trash-list" class="simple-list"><div class="muted">{{ 'Loading…' if not is_rtl else 'در حال بارگذاری…' }}</div></div>
+          </div>
+        </div>
+
+        <div class="settings-pane" data-pane="shares">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#0a6fe0"><svg><use href="#i-link"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ 'Share links' if not is_rtl else 'پیوندهای اشتراک' }}</h2>
+              <p class="settings-pane-desc">{{ 'Create expiring, code-protected download links from any file menu.' if not is_rtl else 'از منوی هر فایل، پیوند دانلود زمان‌دار و کددار بسازید.' }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div id="shares-list" class="simple-list"><div class="muted">{{ 'Loading…' if not is_rtl else 'در حال بارگذاری…' }}</div></div>
+          </div>
+        </div>
+
+        <div class="settings-pane" data-pane="sync">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#28c840"><svg><use href="#i-refresh"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ 'Local folder sync' if not is_rtl else 'همگام‌سازی پوشه محلی' }}</h2>
+              <p class="settings-pane-desc">{{ 'Two-way sync between a folder on this computer and a folder in zzoDrive.' if not is_rtl else 'همگام‌سازی دوطرفه بین یک پوشه روی این کامپیوتر و یک پوشه در zzoDrive.' }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <label class="settings-field-label" style="display:block;margin-bottom:4px;">{{ 'Local folder' if not is_rtl else 'پوشه محلی' }}</label>
+            <input type="text" id="sync-folder-input" placeholder="/Users/you/Documents/Sync" dir="ltr">
+            <label class="settings-field-label" style="display:block;margin:10px 0 4px;">{{ 'Remote folder (optional)' if not is_rtl else 'پوشه مقصد در درایو (اختیاری)' }}</label>
+            <input type="text" id="sync-remote-input" placeholder="backup/laptop" dir="ltr">
+            <label class="settings-check" style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;">
+              <input type="checkbox" id="sync-mirror-deletes">
+              <span>{{ 'Mirror deletions (delete the other side too)' if not is_rtl else 'همگام‌سازی حذف‌ها (حذف در یک طرف، طرف دیگر را هم حذف کند)' }}</span>
+            </label>
+            <div class="row" style="margin-top:12px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost" onclick="saveSyncSettings()">{{ 'Save settings' if not is_rtl else 'ذخیره تنظیمات' }}</button>
+              <button type="button" class="btn btn-ghost" onclick="runSync(true)">{{ 'Preview changes' if not is_rtl else 'پیش‌نمایش تغییرات' }}</button>
+              <button type="button" class="btn btn-primary" onclick="runSync(false)">{{ 'Sync now' if not is_rtl else 'همگام‌سازی' }}</button>
+            </div>
+            <div id="sync-report" class="report-box" style="display:none;"></div>
+          </div>
+        </div>
+
+        <div class="settings-pane" data-pane="maintenance">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#f59e0b"><svg><use href="#i-cpu"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ 'Maintenance & repair' if not is_rtl else 'تعمیر و بازسازی' }}</h2>
+              <p class="settings-pane-desc">{{ 'Scan the Telegram channel, rebuild a lost index, or remove entries whose messages were deleted.' if not is_rtl else 'کانال تلگرام را اسکن کنید، ایندکس ازدست‌رفته را بازسازی کنید یا ردیف‌های بی‌پیام را حذف کنید.' }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="row" style="flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost" onclick="runMaintenance(false, false)">{{ 'Scan channel' if not is_rtl else 'اسکن کانال' }}</button>
+              <button type="button" class="btn btn-primary" onclick="runMaintenance(true, false)">{{ 'Add missing files' if not is_rtl else 'افزودن فایل‌های جاافتاده' }}</button>
+              <button type="button" class="btn btn-danger" onclick="runMaintenance(true, true)">{{ 'Full repair' if not is_rtl else 'تعمیر کامل' }}</button>
+            </div>
+            <div id="maintenance-report" class="report-box" style="display:none;"></div>
+          </div>
+        </div>
+
         <div class="settings-pane" data-pane="danger">
           <div class="settings-pane-head">
             <div class="settings-pane-icon" style="--ic:#c92a2a"><svg><use href="#i-trash"/></svg></div>
@@ -443,6 +543,40 @@
       <div class="stars-hint">{{ t('rate_star_help') }}</div>
 
       <div class="about-footer">{{ about.project_name }} v{{ about.project_version }} · {{ about.project_license }} · © {{ about.project_year }} {{ about.creator_name }}</div>
+    </div>
+  </div>
+</div>
+
+
+<!-- Versions modal -->
+<div id="versions-modal" class="modal">
+  <div class="modal-content" style="max-width:620px;">
+    <div class="modal-header">
+      <h2>{{ 'File versions' if not is_rtl else 'نسخه‌های فایل' }} — <span id="versions-title" style="font-weight:500;"></span></h2>
+      <button class="modal-close" onclick="closeVersions()">×</button>
+    </div>
+    <div class="modal-body"><div id="versions-list" class="simple-list"></div></div>
+  </div>
+</div>
+
+<!-- Share modal -->
+<div id="share-modal" class="modal">
+  <div class="modal-content" style="max-width:520px;">
+    <div class="modal-header">
+      <h2>{{ 'Share file' if not is_rtl else 'اشتراک‌گذاری فایل' }} — <span id="share-file-name" style="font-weight:500;"></span></h2>
+      <button class="modal-close" onclick="closeShareDialog()">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="settings-field-label" style="display:block;margin-bottom:4px;">{{ 'Expires after (days, empty = never)' if not is_rtl else 'انقضا بعد از چند روز (خالی = بدون انقضا)' }}</label>
+      <input type="number" id="share-expires" min="1" placeholder="7" dir="ltr">
+      <label class="settings-field-label" style="display:block;margin:10px 0 4px;">{{ 'Access code (optional)' if not is_rtl else 'کد دسترسی (اختیاری)' }}</label>
+      <input type="text" id="share-code" autocomplete="off" dir="ltr">
+      <label class="settings-field-label" style="display:block;margin:10px 0 4px;">{{ 'Max downloads (optional)' if not is_rtl else 'حداکثر تعداد دانلود (اختیاری)' }}</label>
+      <input type="number" id="share-max-downloads" min="1" placeholder="10" dir="ltr">
+      <div class="row" style="margin-top:12px;">
+        <button type="button" class="btn btn-primary" onclick="createShareLink()">{{ 'Create link' if not is_rtl else 'ساخت پیوند' }}</button>
+      </div>
+      <div id="share-result" class="share-result" style="display:none;"></div>
     </div>
   </div>
 </div>

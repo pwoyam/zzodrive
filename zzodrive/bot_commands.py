@@ -5,7 +5,7 @@ import hashlib
 
 from telethon import Button, events
 
-from . import config, folders, index, sync_watcher
+from . import config, folders, index, sync_watcher, maintenance
 
 
 def _human_size(n):
@@ -139,6 +139,9 @@ def register(client):
             "`/search <query>` — Search files\n"
             "`/get <msg_id>` — Fetch a file\n"
             "`/sync` — Force sync from Telegram\n"
+            "`/trash` — List files in Trash\n"
+            "`/restore <id>` — Restore a file from Trash\n"
+            "`/rebuild` — Rebuild the index from the channel\n"
             "`/help` — Show this message"
         )
 
@@ -147,7 +150,7 @@ def register(client):
     async def _help(event):
         await event.reply(
             "🚀 **zzoDrive Bot**\n\n"
-            "`/stats` `/list` `/folders` `/search <q>` `/get <id>` `/sync`"
+            "`/stats` `/list` `/folders` `/search <q>` `/get <id>` `/sync` `/trash` `/restore <id>` `/rebuild`"
         )
 
     @client.on(events.NewMessage(pattern=r"^/stats$"))
@@ -309,5 +312,47 @@ def register(client):
         loop = asyncio.get_running_loop()
         added = await loop.run_in_executor(None, sync_watcher.sync_now)
         await event.reply(f"✅ Sync complete. Added **{added}** new file(s).")
+
+    @client.on(events.NewMessage(pattern=r"^/trash$"))
+    @_owner_only
+    async def _trash(event):
+        items = index.list_trash()
+        if not items:
+            await event.reply("🗑️ Trash is empty.")
+            return
+        lines = [f"🗑️ **Trash** ({len(items)}):\n"]
+        for f in items[:25]:
+            lines.append(f"`{f['msg_id']}` {f.get('remote_path') or f['name']} — {_human_size(f['size'])}")
+        lines.append("\nUse `/restore <id>` to bring a file back.")
+        await event.reply("\n".join(lines))
+
+    @client.on(events.NewMessage(pattern=r"^/restore\s+(\d+)$"))
+    @_owner_only
+    async def _restore(event):
+        msg_id = int(event.pattern_match.group(1))
+        restored = index.restore(msg_id)
+        if not restored:
+            await event.reply(f"❌ No trashed file with ID `{msg_id}`")
+            return
+        await event.reply(f"♻️ Restored **{restored['name']}** to `{restored['remote_path']}`")
+
+    @client.on(events.NewMessage(pattern=r"^/rebuild$"))
+    @_owner_only
+    async def _rebuild(event):
+        await event.reply("🔄 Scanning channel and rebuilding index...")
+        loop = asyncio.get_running_loop()
+        try:
+            report = await loop.run_in_executor(
+                None, lambda: maintenance.rebuild(apply=True, repair=False)
+            )
+        except Exception as e:
+            await event.reply(f"❌ Rebuild failed: {e}")
+            return
+        await event.reply(
+            f"✅ Index rebuilt.\n"
+            f"📄 Scanned: **{report['scanned_files']}**\n"
+            f"➕ Added: **{report.get('added', 0)}**\n"
+            f"⚠️ Orphans not in channel (not removed): **{len(report.get('orphans', []))}**"
+        )
 
     print("[bot] Command handlers registered (owner-only)")

@@ -87,13 +87,47 @@ Also included: light, dark and automatic themes, English and Persian, and a phon
 </p>
 
 > [!IMPORTANT]
-> The list of files is kept in `~/.zzodrive/` on your computer. Telegram bots cannot read a channel’s history, so zzoDrive **cannot rebuild this list** on a new machine or after an index reset. Back up that folder.
+> The list of files is kept in `~/.zzodrive/` on your computer. Telegram bots cannot stream a channel’s history in real time, but zzoDrive can **rebuild the index by scanning the channel** captions (`zzodrive:<path>`) — see **Settings → Maintenance**. Back up the folder anyway.
 
-### 🛟 Automatic backups and portable export
+### 🛟 Automatic backups, portable export and index repair
 
 - Whenever the index changes, a consistent snapshot of `index.db` (plus `folders.json`) is saved to `~/.zzodrive/backups/` (the newest 20 are kept). Resetting the index takes a fresh snapshot before clearing.
 - **Settings → Backup & restore** can create a backup on demand, **export the index as JSON**, and import it again in *merge* or *replace* mode on another machine. File contents are never included — they stay in your Telegram channel.
+- **Settings → Maintenance** scans the Telegram channel and reports missing files (add them to the index), orphaned rows whose messages no longer exist, broken chunk sets and duplicate paths; **Full repair** applies both additions and removals. The bot has `/rebuild` for the same scan.
 - Resetting the index asks for explicit confirmation, and LAN-mode servers fail closed if the access token is disabled while they are still bound to the network.
+
+### 🗑 Trash and file versions
+
+- Deleting a file (dashboard, WebDAV or a folder delete) moves it to **Trash** instead of removing it immediately. Trashed files stay for 30 days (configurable in `ZZODRIVE_TRASH_DAYS`), can be restored from the sidebar **Trash** view (or `/trash`, `/restore <id>` in the bot), and are only removed from Telegram on **Delete forever** / **Empty trash** or after expiry.
+- Overwriting a file (WebDAV PUT or repeated uploads at the same path) keeps the previous Telegram message as a **version** (5 newest per path). Right-click a file → **Versions** to download, restore or delete old versions.
+
+### 🔗 Share links
+
+- Right-click any file → **Share…** creates a public link `/s/<token>` that can expire after N days, be protected by an access code (PBKDF2-hashed) and limited to N downloads. The link is served without LAN login if you expose the server; manage all links in **Settings → Share links**.
+
+### 🔒 Encrypted file names
+
+- Encrypted uploads can also encrypt the path stored in the channel caption (`ZZODRIVE_ENCRYPT_NAMES`, on by default; toggle in Settings → Encryption). Names are AES-256-GCM encrypted strings (`zzn1:…`), decrypted locally when the index is built or the caption is read.
+
+### 🔐 Keychain (macOS)
+
+- On macOS, the bot token, encryption password, API hash, proxy URL and LAN access token are stored in the login **Keychain** (service `ir.m38d1.zzodrive.config`) instead of plain `config.env`; existing values are migrated on first load. Set `ZZODRIVE_NO_KEYCHAIN=1` to opt out.
+
+### 📄 Text, code and Markdown preview
+
+- `.txt`, `.md`, source code and config files up to 1 MB open in the preview modal: Markdown is rendered (safely) and code is shown in a monospace pane. Other media keeps using inline preview/streaming.
+
+### 🔄 Two-way local folder sync
+
+- **Settings → Local folder sync** connects a folder on your computer with a folder in zzoDrive. **Preview changes** shows the plan, **Sync now** uploads/downloads changed files, detects conflicts (changed on both sides) without overwriting, and can mirror deletions. Sync state is stored in `~/.zzodrive/sync_state.json`.
+
+### 🖥 Windows tray app
+
+- `packaging/windows/` contains a small native tray wrapper (`zzoDriveTray.exe`, built with the built-in .NET `csc.exe`): it starts the bundled server, auto-mounts the WebDAV drive as `Z:` (toggleable, on by default), can start with Windows and offers the same menu actions as the macOS menu-bar app. See `packaging/windows/README.md`.
+
+### 🔒 Real WebDAV locks and conditional requests
+
+- WebDAV `LOCK` now creates a real exclusive write lock (with timeout, owner and lock token; files/directories under a lock return `423 Locked` until unlocked or expired), `UNLOCK` requires the matching token, and `PUT`/`DELETE`/`MOVE`/`COPY` respect `If-Match` / `If-None-Match` (`412`/`304`). Writes are serialized so concurrent uploads cannot race the index.
 
 There is no zzoDrive account or cloud subscription: the web interface is served locally, and Telegram is the transport and storage layer, with no third-party servers in between.
 
@@ -172,10 +206,12 @@ http://127.0.0.1:8765/dav/
 ```
 
 - **macOS Finder:** press `⌘K`, enter `http://127.0.0.1:8765/dav/` and connect. The drive then shows up in Finder and in the sidebar. The macOS menu-bar build mounts it automatically as soon as the server is ready (**مانت خودکار در Finder** is on by default and can be toggled from its menu; if macOS asks for permission to control Finder the first time, allow it).
-- **Windows:** Map network drive → `http://127.0.0.1:8765/dav/`.
+- **Windows:** use the tray wrapper in `packaging/windows/` (auto-mounts as `Z:`) or Map network drive → `http://127.0.0.1:8765/dav/`.
 - **Access token:** in LAN mode use Basic auth with any username and your access token as the password.
 - **What works:** browsing folders, uploads (PUT), downloads (GET, including media/Range), new folders (MKCOL), rename/move (MOVE), copy of single files (COPY), and delete (DELETE). Finder's `.DS_Store`/AppleDouble files are ignored automatically.
 - The drive works while the app is running; folders are virtual and backed by the same Telegram channel as the dashboard. The menu-bar app also has an optional **اجرا در شروع سیستم** toggle that installs a LaunchAgent so it starts (and auto-mounts) after logging in.
+- **Locking & concurrency:** `LOCK` creates a real exclusive write lock for a file or folder (timeout, owner and token; writes under a locked path return `423 Locked`), `UNLOCK` needs the matching token, `If-Match` / `If-None-Match` preconditions return `412`/`304`, and server-side writes are serialized so concurrent uploads cannot corrupt the index.
+- **Versions & Trash:** a PUT that overwrites a file keeps the previous message as a version; DELETE moves files to Trash (restorable for 30 days) instead of deleting them immediately.
 
 ## 🤖 Bot commands
 
@@ -187,6 +223,9 @@ http://127.0.0.1:8765/dav/
 | `/search report` | Search by name or path |
 | `/get 123` | Send a file by ID (split/encrypted files: use the web app) |
 | `/sync` | Rescan the channel for files the app does not know yet |
+| `/trash` | List files in Trash |
+| `/restore 123` | Restore a file from Trash |
+| `/rebuild` | Scan the channel and add missing files to the index |
 | `/help` | Show the commands |
 
 ## 🌍 Proxy
@@ -213,8 +252,8 @@ FakeTLS MTProxy (secrets starting with `ee`) is not supported.
 Know the limits:
 
 - Encryption is **off by default**; turn it on in the upload window.
-- File **contents** are encrypted. File names and folder paths stay visible in the channel.
-- The password, bot token and proxy settings are stored **unencrypted** in `~/.zzodrive/`. Protect your user account.
+- File **contents** are encrypted. With the default settings the **file names/paths are encrypted too** in channel captions; the local `index.db` still stores readable paths.
+- On macOS, secrets (bot token, password, API hash, proxy, LAN token) are stored in the login **Keychain**. Elsewhere they live in `~/.zzodrive/config.env` (chmod 600) — protect your user account.
 - If you lose or change the password, files encrypted with the old one cannot be opened.
 - The app ships with the public Telegram Desktop API credentials. You can set your own from [my.telegram.org](https://my.telegram.org) in Settings.
 - Files encrypted with the legacy v1 format (PBKDF2, 200,000 iterations) remain readable; newly encrypted files always use the v2 format above.
@@ -295,12 +334,13 @@ The computer needs free disk space for temporary copies, up to about three times
 3. برنامه را از <a href="https://github.com/pwoyam/zzodrive/releases/latest">صفحهٔ انتشارها</a> دانلود و اجرا کنید (یا از سورس با <code>start.sh</code> / <code>start.bat</code>). کاربران لینوکس می‌توانند نسخهٔ <code dir="ltr">zzodrive-linux-x64.AppImage</code> را هم دانلود و مستقیم اجرا کنند.
 4. توکن و آیدی کانال را وارد کنید و یک بار برنامه را ببندید و دوباره باز کنید.
 
-**امکانات:** پوشه‌بندی، آپلود موازی، تقسیم فایل‌های بزرگ، رمزنگاری اختیاری، پیش‌نمایش و پخش، چند پروکسی، دستورهای ربات، اتصال به‌عنوان درایو شبکه با WebDAV (از مسیر <code dir="ltr">http://127.0.0.1:8765/dav/</code>)، دسترسی با گوشی و رابط فارسی.
+**امکانات:** پوشه‌بندی، آپلود موازی، تقسیم فایل‌های بزرگ، رمزنگاری اختیاری (با رمزگذاری نام‌ها)، پیش‌نمایش متن/کد/Markdown، چند پروکسی، دستورهای ربات، اتصال به‌عنوان درایو شبکه با WebDAV (با قفل واقعی و درخواست‌های شرطی)، زباله‌دان ۳۰ روزه، نسخه‌های فایل، پیوندهای اشتراک زمان‌دار/کددار، همگام‌سازی دوطرفهٔ پوشهٔ محلی، بازسازی ایندکس از کانال، ذخیرهٔ رمزها در Keychain مک، اپ نوار منو در مک و اپ سینی در ویندوز، دسترسی با گوشی و رابط فارسی.
 
 **حتماً بدانید**
 
-- فهرست فایل‌ها در پوشهٔ <code dir="ltr">~/.zzodrive</code> روی کامپیوتر شماست و از تلگرام بازسازی نمی‌شود؛ از آن نسخهٔ پشتیبان بگیرید.
-- رمزنگاری به‌صورت پیش‌فرض خاموش است و نام فایل‌ها و پوشه‌ها را پنهان نمی‌کند.
+- فهرست فایل‌ها در پوشهٔ <code dir="ltr">~/.zzodrive</code> روی کامپیوتر شماست؛ اگر از دست برود، با «تنظیمات ← تعمیر و بازسازی ← اسکن کانال» (یا دستور <code dir="ltr">/rebuild</code>) از روی کپشن‌های کانال قابل بازسازی است. با این حال از آن نسخهٔ پشتیبان بگیرید.
+- رمزنگاری به‌صورت پیش‌فرض خاموش است؛ وقتی روشن باشد، نام فایل‌ها و مسیرشان در کپشن کانال هم به‌صورت پیش‌فرض رمزگذاری می‌شود.
+- در مک، توکن ربات، رمز رمزنگاری، API hash، پروکسی و توکن دسترسی LAN در Keychain ذخیره می‌شوند (با <code dir="ltr">ZZODRIVE_NO_KEYCHAIN=1</code> می‌توان خاموش کرد).
 - حالت دسترسی از گوشی فقط برای شبکه‌های مطمئن است.
 - رمزنگاری از AES-256-CTR همراه با HMAC-SHA256 و مشتق‌سازی کلید با PBKDF2-HMAC-SHA256 (۶۰۰٬۰۰۰ تکرار) و سپس HKDF-SHA256 استفاده می‌کند. فایل‌های رمزنگاری‌شده با قالب قدیمی v1 (۲۰۰٬۰۰۰ تکرار) هنوز خوانده می‌شوند.
 - zzoDrive حساب ابری یا اشتراک جداگانه ندارد؛ رابط وب به‌صورت محلی اجرا می‌شود و تلگرام لایهٔ انتقال و ذخیره‌سازی فایل‌هاست.

@@ -22,6 +22,8 @@ from xml.sax.saxutils import escape as xml_escape
 
 from flask import Blueprint, Response, request, send_file
 
+import re
+
 from . import config, folders, index, telegram_client
 
 DAV_PREFIX = "/dav"
@@ -40,6 +42,154 @@ _IGNORED_NAMES = {
 }
 
 webdav_bp = Blueprint("webdav", __name__)
+
+# ---------------------------------------------------------------------------
+# Real WebDAV locking + write serialization
+# ---------------------------------------------------------------------------
+_LOCKS = {}
+_LOCKS_GUARD = threading.RLock()
+_WRITE_LOCK = threading.RLock()
+_MAX_LOCK_SECONDS = 7 * 24 * 3600
+
+
+def reset_locks():
+    """Clear all active locks (used by tests and on server restart)."""
+    with _LOCKS_GUARD:
+        _LOCKS.clear()
+
+
+def _purge_expired_locks():
+    now = time.time()
+    with _LOCKS_GUARD:
+        for path in [p for p, l in _LOCKS.items() if l["expires_at"] <= now]:
+            _LOCKS.pop(path, None)
+
+
+def _parse_timeout(header):
+    raw = (header or "Second-3600").strip()
+    m = re.search(r"Second-(\d+)", raw, re.I)
+    if m:
+        seconds = int(m.group(1))
+    elif "infinite" in raw.lower():
+        seconds = _MAX_LOCK_SECONDS
+    else:
+        seconds = 3600
+    return max(1, min(seconds, _MAX_LOCK_SECONDS))
+
+
+def _request_tokens():
+    """Extract lock tokens from the WebDAV ``If`` header."""
+    header = request.headers.get("If") or ""
+    tokens = set()
+    for tok in re.findall(r"<([^>]+)>", header):
+        if tok.lower().startswith(("http://", "https://")):
+            continue
+        tokens.add(tok.strip())
+    return tokens
+
+
+def _lock_covers(lock, path):
+    lp = lock["path"]
+    if lp == path:
+        return True
+    if lock.get("depth") == "infinity":
+        if lp == "":
+            return True
+        if path.startswith(lp + "/"):
+            return True
+    return False
+
+
+def _lock_blocks(path, tokens):
+    """Return the blocking lock dict if ``path`` is locked without its token."""
+    _purge_expired_locks()
+    with _LOCKS_GUARD:
+        for lock in _LOCKS.values():
+            if _lock_covers(lock, path) and lock["token"] not in tokens:
+                return dict(lock)
+    return None
+
+
+def _tree_lock_blocks(path, tokens, is_folder):
+    """Check locks inside a folder that is being moved or deleted."""
+    if not is_folder:
+        return None
+    _purge_expired_locks()
+    with _LOCKS_GUARD:
+        for lock in _LOCKS.values():
+            lp = lock["path"]
+            if (lp == path or lp.startswith(path + "/")) and lock["token"] not in tokens:
+                return dict(lock)
+    return None
+
+
+def _locked_response(path, is_folder=False):
+    tokens = _request_tokens()
+    lock = _lock_blocks(path, tokens) or _tree_lock_blocks(path, tokens, is_folder)
+    if not lock:
+        return None
+    resp = Response("Locked", status=423, mimetype="text/plain")
+    resp.headers["Lock-Token"] = f"<{lock['token']}>"
+    return resp
+
+
+def _strip_etag(tag):
+    t = (tag or "").strip()
+    if t.startswith("W/"):
+        t = t[2:].strip()
+    return t.strip('"')
+
+
+def _check_preconditions(path, files, exists=None, method="PUT"):
+    """Validate If-Match / If-None-Match for a file resource.
+
+    Returns a Response when a precondition fails, otherwise None.
+    """
+    if exists is None:
+        exists = bool(_find_files(path, files))
+    current_etag = None
+    if exists:
+        match = _find_file(path, files)
+        if match:
+            current_etag = _strip_etag(_etag(match))
+    if_match = request.headers.get("If-Match")
+    if if_match is not None:
+        tags = [t.strip() for t in if_match.split(",") if t.strip()]
+        if "*" in tags:
+            if not exists:
+                return Response("Precondition Failed", status=412, mimetype="text/plain")
+        elif not exists or not any(_strip_etag(t) == current_etag for t in tags):
+            return Response("Precondition Failed", status=412, mimetype="text/plain")
+    if_none = request.headers.get("If-None-Match")
+    if if_none is not None:
+        tags = [t.strip() for t in if_none.split(",") if t.strip()]
+        matched = False
+        if "*" in tags and exists:
+            matched = True
+        elif exists and current_etag is not None:
+            matched = any(t != "*" and _strip_etag(t) == current_etag for t in tags)
+        if matched:
+            if method in ("GET", "HEAD"):
+                return Response(status=304)
+            return Response("Precondition Failed", status=412, mimetype="text/plain")
+    return None
+
+
+def _lock_body(clean, lock):
+    timeout_header = f"Second-{max(1, int(lock['expires_at'] - time.time()))}"
+    owner = f"<D:owner>{xml_escape(lock.get('owner') or '')}</D:owner>" if lock.get("owner") else ""
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<D:prop xmlns:D="DAV:"><D:lockdiscovery><D:activelock>'
+        "<D:locktype><D:write/></D:locktype>"
+        "<D:lockscope><D:exclusive/></D:lockscope>"
+        f"<D:depth>{xml_escape(lock.get('depth', 'infinity'))}</D:depth>"
+        f"{owner}"
+        f"<D:timeout>{xml_escape(timeout_header)}</D:timeout>"
+        f"<D:locktoken><D:href>{xml_escape(lock['token'])}</D:href></D:locktoken>"
+        f"<D:lockroot><D:href>{xml_escape(resource_href(clean, lock.get('depth') == 'infinity'))}</D:href></D:lockroot>"
+        "</D:activelock></D:lockdiscovery></D:prop>"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -321,13 +471,22 @@ def _parse_destination(header):
     return clean_path(rel, already_decoded=False)
 
 
+def _trash_message(msg_id):
+    """Move a file to Trash (soft delete) via telegram_client."""
+    fn = getattr(telegram_client, "trash_file", None)
+    if fn is not None:
+        fn(msg_id)
+    else:
+        index.trash(msg_id)
+
+
 def _delete_target(path, files):
-    """Delete a file or folder (recursively). Returns True if something was deleted."""
+    """Move a file or folder (recursively) to Trash. Returns True if handled."""
     folder_set = _folder_set(files)
     if path in folder_set:
         affected = index.files_in_prefix(path)
         for f in affected:
-            telegram_client.delete_file(f["msg_id"])
+            _trash_message(f["msg_id"])
         data = folders._load()
         data["empty_folders"] = [
             ef for ef in data["empty_folders"]
@@ -340,7 +499,7 @@ def _delete_target(path, files):
     if not matches:
         return False
     for f in matches:
-        telegram_client.delete_file(f["msg_id"])
+        _trash_message(f["msg_id"])
     return True
 
 
@@ -393,6 +552,9 @@ def dav_endpoint(path):
     if method == "PROPPATCH":
         if not clean:
             return Response("Cannot modify root properties", status=403, mimetype="text/plain")
+        locked = _locked_response(clean)
+        if locked:
+            return locked
         return Response(
             '<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:"/>',
             status=207,
@@ -400,24 +562,69 @@ def dav_endpoint(path):
         )
 
     if method == "LOCK":
-        token = f"urn:uuid:{uuid.uuid4()}"
-        timeout = request.headers.get("Timeout", "Second-3600")
-        body = (
-            '<?xml version="1.0" encoding="utf-8"?>'
-            '<D:prop xmlns:D="DAV:"><D:lockdiscovery><D:activelock>'
-            "<D:locktype><D:write/></D:locktype>"
-            "<D:lockscope><D:exclusive/></D:lockscope>"
-            "<D:depth>infinity</D:depth>"
-            f"<D:timeout>{xml_escape(timeout)}</D:timeout>"
-            f"<D:locktoken><D:href>{xml_escape(token)}</D:href></D:locktoken>"
-            f"<D:lockroot><D:href>{xml_escape(resource_href(clean, False))}</D:href></D:lockroot>"
-            "</D:activelock></D:lockdiscovery></D:prop>"
-        )
+        _purge_expired_locks()
+        tokens = _request_tokens()
+        depth = (request.headers.get("Depth") or "infinity").strip().lower()
+        if depth not in ("0", "infinity"):
+            depth = "infinity"
+        try:
+            raw_body = request.get_data(cache=False, as_text=True) or ""
+        except Exception:
+            raw_body = ""
+        owner_match = re.search(r"<[^>]*owner[^>]*>([^<]*)<", raw_body, re.I)
+        owner = owner_match.group(1).strip() if owner_match else ""
+        seconds = _parse_timeout(request.headers.get("Timeout"))
+        with _LOCKS_GUARD:
+            existing = _LOCKS.get(clean)
+            if existing and existing["expires_at"] > time.time():
+                if existing["token"] in tokens:
+                    # Refresh an existing lock.
+                    existing["expires_at"] = time.time() + seconds
+                    body = _lock_body(clean, existing)
+                    resp = Response(body, status=200, mimetype="application/xml")
+                    resp.headers["Lock-Token"] = f"<{existing['token']}>"
+                    return resp
+                return Response("Resource is already locked", status=423, mimetype="text/plain")
+            # A new lock must not overlap an existing lock on an ancestor or,
+            # for depth-infinity locks, on a descendant.
+            now = time.time()
+            for lock in _LOCKS.values():
+                if lock["expires_at"] <= now:
+                    continue
+                if _lock_covers(lock, clean) or (
+                    depth == "infinity" and clean and lock["path"].startswith(clean + "/")
+                ):
+                    return Response("Resource is already locked", status=423, mimetype="text/plain")
+            token = f"urn:uuid:{uuid.uuid4()}"
+            lock = {
+                "token": token,
+                "path": clean,
+                "depth": depth,
+                "owner": owner,
+                "expires_at": now + seconds,
+            }
+            _LOCKS[clean] = lock
+        body = _lock_body(clean, lock)
         resp = Response(body, status=200, mimetype="application/xml")
         resp.headers["Lock-Token"] = f"<{token}>"
         return resp
 
     if method == "UNLOCK":
+        token = (request.headers.get("Lock-Token") or "").strip().strip("<>").strip()
+        if not token:
+            tokens = _request_tokens()
+            token = next(iter(tokens), "")
+        _purge_expired_locks()
+        with _LOCKS_GUARD:
+            lock = _LOCKS.get(clean)
+            if not lock:
+                # Some simple clients UNLOCK without ever holding a lock.
+                return Response(status=204)
+            if token and lock["token"] != token:
+                return Response("Lock token mismatch", status=409, mimetype="text/plain")
+            # Backwards compatibility: an UNLOCK without a token releases the
+            # lock on the exact resource (old fake-lock clients did this).
+            _LOCKS.pop(clean, None)
         return Response(status=204)
 
     if method == "MKCOL":
@@ -431,6 +638,9 @@ def dav_endpoint(path):
         parent = clean.rsplit("/", 1)[0] if "/" in clean else ""
         if not _is_folder(parent, files):
             return Response("Parent folder missing", status=409, mimetype="text/plain")
+        locked = _locked_response(parent)
+        if locked:
+            return locked
         folders.add_empty(clean)
         return Response(status=201)
 
@@ -440,47 +650,61 @@ def dav_endpoint(path):
         if is_hidden(clean):
             _drain_request_body()
             return Response(status=201)
-        files = _all_files_visible()
-        parent = clean.rsplit("/", 1)[0] if "/" in clean else ""
-        if not _is_folder(parent, files):
-            return Response("Parent folder missing", status=409, mimetype="text/plain")
-        if _is_folder(clean, files):
-            return Response("A folder with that name exists", status=405, mimetype="text/plain")
-        old_matches = _find_files(clean, files)
+        with _WRITE_LOCK:
+            files = _all_files_visible()
+            parent = clean.rsplit("/", 1)[0] if "/" in clean else ""
+            if not _is_folder(parent, files):
+                return Response("Parent folder missing", status=409, mimetype="text/plain")
+            if _is_folder(clean, files):
+                return Response("A folder with that name exists", status=405, mimetype="text/plain")
+            locked = _locked_response(clean)
+            if locked:
+                _drain_request_body()
+                return locked
+            old_matches = _find_files(clean, files)
+            pre = _check_preconditions(clean, files, exists=bool(old_matches), method="PUT")
+            if pre is not None:
+                _drain_request_body()
+                return pre
 
-        tmp = None
-        try:
-            tmp = _body_to_temp()
-            new_id = telegram_client.upload_file(
-                tmp, remote_path=clean, encrypted=False
-            )
-        except Exception as e:
-            if tmp is not None:
-                tmp.unlink(missing_ok=True)
-            return Response(f"Upload failed: {e}", status=500, mimetype="text/plain")
-
-        # The index row created by upload_file() uses the temp filename; fix
-        # its name to the real WebDAV filename.
-        try:
-            index.update_location(
-                new_id, clean.rsplit("/", 1)[-1], clean
-            )
-        except Exception:
-            pass
-
-        # Overwrite: remove previous versions after the new upload succeeded.
-        for old in old_matches:
-            if old.get("msg_id") == new_id:
-                continue
+            tmp = None
             try:
-                telegram_client.delete_file(old["msg_id"])
+                tmp = _body_to_temp()
+                new_id = telegram_client.upload_file(
+                    tmp, remote_path=clean, encrypted=False
+                )
             except Exception as e:
-                print(f"[webdav overwrite] {e}")
+                if tmp is not None:
+                    tmp.unlink(missing_ok=True)
+                return Response(f"Upload failed: {e}", status=500, mimetype="text/plain")
 
-        tmp.unlink(missing_ok=True)
-        resp = Response(status=201)
-        resp.headers["ETag"] = f'"{new_id}"'
-        return resp
+            # The index row created by upload_file() uses the temp filename; fix
+            # its name to the real WebDAV filename.
+            try:
+                index.update_location(
+                    new_id, clean.rsplit("/", 1)[-1], clean
+                )
+            except Exception:
+                pass
+
+            # Overwrite: archive previous versions (keep Telegram messages) so
+            # they can be restored from the dashboard.
+            for old in old_matches:
+                if old.get("msg_id") == new_id:
+                    continue
+                try:
+                    arch = getattr(telegram_client, "archive_overwritten", None)
+                    if arch is not None:
+                        arch(old["msg_id"], replaced_by=new_id)
+                    else:
+                        index.move_to_versions(old["msg_id"], replaced_by=new_id)
+                except Exception as e:
+                    print(f"[webdav overwrite] {e}")
+
+            tmp.unlink(missing_ok=True)
+            resp = Response(status=201)
+            resp.headers["ETag"] = f'"{new_id}"'
+            return resp
 
     if method in ("GET", "HEAD"):
         if not clean:
@@ -491,6 +715,9 @@ def dav_endpoint(path):
             if _is_folder(clean, files):
                 return Response("Is a folder", status=405, mimetype="text/plain")
             return Response("Not Found", status=404, mimetype="text/plain")
+        pre = _check_preconditions(clean, files, exists=True, method=method)
+        if pre is not None:
+            return pre
         entry = matches[0]
         name = clean.rsplit("/", 1)[-1]
         content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
@@ -529,14 +756,22 @@ def dav_endpoint(path):
     if method == "DELETE":
         if not clean:
             return Response("Cannot delete root", status=403, mimetype="text/plain")
-        files = _all_files_visible()
-        if not _is_folder(clean, files) and not _find_file(clean, files):
-            return Response("Not Found", status=404, mimetype="text/plain")
-        try:
-            _delete_target(clean, files)
-        except Exception as e:
-            return Response(f"Delete failed: {e}", status=500, mimetype="text/plain")
-        return Response(status=204)
+        with _WRITE_LOCK:
+            files = _all_files_visible()
+            is_folder = _is_folder(clean, files)
+            if not is_folder and not _find_file(clean, files):
+                return Response("Not Found", status=404, mimetype="text/plain")
+            locked = _locked_response(clean, is_folder=is_folder)
+            if locked:
+                return locked
+            pre = _check_preconditions(clean, files, exists=True, method="DELETE")
+            if pre is not None:
+                return pre
+            try:
+                _delete_target(clean, files)
+            except Exception as e:
+                return Response(f"Delete failed: {e}", status=500, mimetype="text/plain")
+            return Response(status=204)
 
     if method == "MOVE":
         return _handle_move(clean)
@@ -564,6 +799,10 @@ def _handle_move(src):
     src_file_matches = _find_files(src, files)
     if not src_is_folder and not src_file_matches:
         return Response("Not Found", status=404, mimetype="text/plain")
+
+    locked = _locked_response(src, is_folder=src_is_folder) or _locked_response(dest)
+    if locked:
+        return locked
 
     if src_is_folder and dest.startswith(src + "/"):
         return Response("Cannot move a folder into itself", status=409, mimetype="text/plain")
@@ -633,6 +872,10 @@ def _handle_copy(src):
     matches = _find_files(src, files)
     if not matches:
         return Response("Not Found", status=404, mimetype="text/plain")
+
+    locked = _locked_response(src) or _locked_response(dest)
+    if locked:
+        return locked
 
     dest_parent = dest.rsplit("/", 1)[0] if "/" in dest else ""
     if not _is_folder(dest_parent, files):

@@ -18,7 +18,9 @@ def client():
 @pytest.fixture(autouse=True)
 def _restore_lan_bind():
     old = auth.is_lan_bound()
+    webdav.reset_locks()
     yield
+    webdav.reset_locks()
     auth.set_lan_bind(old)
 
 
@@ -155,11 +157,13 @@ def test_put_uploads_file_and_overwrites(client, tmp_config, monkeypatch):
     assert len(files) == 1
     assert files[0]["name"] == "note.txt"
 
-    # second PUT to same path replaces the old Telegram message
+    # second PUT archives the previous file as a restorable version
     res = client.put("/dav/docs/note.txt", data=b"v2")
     assert res.status_code == 201
     assert len([f for f in index.all_files() if f["remote_path"] == "docs/note.txt"]) == 1
-    assert deleted == [files[0]["msg_id"]]
+    assert deleted == []
+    versions = index.list_versions("docs/note.txt")
+    assert [v["msg_id"] for v in versions] == [files[0]["msg_id"]]
 
 
 def test_put_ignores_ds_store_and_missing_parent(client, tmp_config, monkeypatch):
@@ -205,18 +209,19 @@ def test_get_errors(client, tmp_config, path, status):
 
 def test_delete_file_and_folder(client, tmp_config, monkeypatch):
     _seed()
-    removed = []
+    trashed = []
 
-    def fake_delete(msg_id):
-        removed.append(msg_id)
-        index.remove(msg_id)
+    def fake_trash(msg_id):
+        trashed.append(msg_id)
+        index.trash(msg_id)
 
-    monkeypatch.setattr(telegram_client, "delete_file", fake_delete)
+    monkeypatch.setattr(telegram_client, "trash_file", fake_trash)
 
     assert client.delete("/dav/docs/a.txt").status_code == 204
-    assert removed == [1]
+    assert trashed == [1]
+    assert index.find(1)["deleted_at"] is not None
     assert client.delete("/dav/docs").status_code == 204
-    assert 2 in removed
+    assert 2 in trashed
     assert client.delete("/dav/docs").status_code == 404
     # empty folder entry is removed too
     assert client.delete("/dav/empty").status_code == 204

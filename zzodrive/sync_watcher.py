@@ -8,7 +8,7 @@ import time
 
 from telethon import events
 
-from . import config, index, client_manager, chunker
+from . import config, index, client_manager, chunker, crypto, telegram_client
 
 
 _event_handlers = []
@@ -36,16 +36,25 @@ def _extract_file_info(msg):
         return None
 
     remote_path = name
+    names_encrypted = False
     if msg.message and msg.message.startswith("zzodrive:"):
-        remote_path = msg.message[len("zzodrive:"):].strip()
+        raw_path = msg.message[len("zzodrive:"):].strip()
+        remote_path, names_encrypted = telegram_client.decode_caption_path(raw_path)
+        if names_encrypted and not crypto.is_encrypted_name(remote_path):
+            pass
+        elif names_encrypted:
+            # Could not decrypt yet (no password configured) — fall back to name.
+            remote_path = name
+    real_name = remote_path.rsplit("/", 1)[-1] if remote_path else name
 
     return {
         "msg_id": msg.id,
-        "name": name,
+        "name": real_name,
         "size": msg.document.size,
         "remote_path": remote_path,
         "md5": None,
         "encrypted": False,
+        "names_encrypted": names_encrypted,
         "uploaded_at": int(msg.date.timestamp()) if msg.date else int(time.time()),
     }
 
@@ -69,10 +78,13 @@ def _apply_caption_edit(msg):
     text = (getattr(msg, "message", "") or "").strip()
     if not text.startswith("zzodrive:"):
         return False
-    new_path = text[len("zzodrive:"):].strip().strip("/")
+    raw_path = text[len("zzodrive:"):].strip().strip("/")
+    new_path, names_encrypted = telegram_client.decode_caption_path(raw_path)
     if not new_path or new_path == entry.get("remote_path"):
         return False
     index.update_remote_path(msg.id, new_path)
+    if names_encrypted and not entry.get("names_encrypted"):
+        index.update_names_encrypted(msg.id, True)
     return True
 
 
@@ -105,6 +117,8 @@ def _register_listener():
                 remote_path=info["remote_path"],
                 md5=info["md5"],
                 encrypted=info["encrypted"],
+                names_encrypted=info.get("names_encrypted", False),
+                uploaded_at=info.get("uploaded_at"),
             )
             print(f"[sync] ✅ Added new file: {info['name']} ({info['size']} bytes, id={info['msg_id']})")
         except Exception as e:

@@ -14,7 +14,7 @@ from flask import (
 
 from .. import config, index, telegram_client, progress, about, folders, auth, client_manager, proxies
 from .. import i18n
-from .. import webdav
+from .. import webdav, shares, maintenance, local_sync
 from ..version import VERSION
 
 
@@ -180,9 +180,41 @@ def _cleanup_temp_dirs(force=False):
                 pass
 
 
+_last_trash_purge = 0
+
+
+def _maybe_purge_trash():
+    """Once an hour, permanently remove files whose Trash retention expired."""
+    global _last_trash_purge
+    now = _time.time()
+    if (now - _last_trash_purge) < 3600:
+        return
+    _last_trash_purge = now
+    try:
+        days = int(config.get("ZZODRIVE_TRASH_DAYS") or 30)
+    except (TypeError, ValueError):
+        days = 30
+    try:
+        expired = index.expired_trash(days=days)
+    except Exception:
+        return
+    if not expired:
+        return
+
+    def _bg():
+        try:
+            telegram_client.purge_expired_trash(days=days)
+        except Exception as e:
+            print(f"[trash] auto purge failed: {e}")
+
+    import threading
+    threading.Thread(target=_bg, daemon=True).start()
+
+
 @app.before_request
 def _maybe_cleanup():
     _cleanup_temp_dirs()
+    _maybe_purge_trash()
 
 
 @app.context_processor
@@ -398,26 +430,8 @@ def api_folder_delete():
     if not target:
         return jsonify({"error": "path required"}), 400
 
-    # find all files under this prefix
-    idx = index.load()
-    affected = [f for f in idx["files"]
-                if f.get("remote_path", f["name"]).startswith(target + "/")]
-
-    # delete from Telegram
-    import threading
-    def _bg():
-        for f in affected:
-            try:
-                telegram_client.delete_file(f["msg_id"])
-            except Exception as e:
-                print(f"[folder delete] {e}")
-    if affected:
-        threading.Thread(target=_bg, daemon=True).start()
-
-    # Index removal is done by telegram_client.delete_file() in the
-    # background thread (each chunk deleted from Telegram, then the row
-    # removed atomically). Do NOT call index.save() here — that would
-    # race with concurrent add/remove and could drop new records.
+    # Move all files under this prefix to Trash (restorable for 30 days).
+    deleted_count = index.trash_prefix(target)
 
     # remove from empty folders
     data_f = folders._load()
@@ -427,7 +441,7 @@ def api_folder_delete():
     ]
     folders._save(data_f)
 
-    return jsonify({"ok": True, "deleted_files": len(affected)})
+    return jsonify({"ok": True, "deleted_files": deleted_count})
 
 
 @app.route("/api/files")
@@ -689,6 +703,73 @@ def api_preview(msg_id):
     return resp
 
 
+TEXT_PREVIEW_EXTENSIONS = {
+    ".txt", ".text", ".log", ".md", ".markdown", ".rst",
+    ".csv", ".tsv", ".json", ".xml", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf",
+    ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".css", ".scss", ".less",
+    ".html", ".htm", ".vue", ".svelte", ".sh", ".bash", ".zsh", ".fish", ".ps1", ".bat",
+    ".c", ".h", ".cc", ".cpp", ".hpp", ".java", ".kt", ".go", ".rs", ".rb", ".php",
+    ".sql", ".lua", ".swift", ".dart", ".r", ".env", ".gitignore", ".dockerfile",
+}
+TEXT_PREVIEW_NAMES = {"makefile", "dockerfile", "readme", "license", "changelog"}
+TEXT_PREVIEW_MAX = 1024 * 1024  # 1 MB
+
+
+def _text_preview_info(name):
+    """Return (kind, language) for text-previewable files, else None."""
+    low = (name or "").lower()
+    base = low.rsplit("/", 1)[-1]
+    ext = "." + base.rsplit(".", 1)[-1] if "." in base else ""
+    if ext not in TEXT_PREVIEW_EXTENSIONS and base not in TEXT_PREVIEW_NAMES:
+        if not base.startswith("."):
+            return None
+    if ext in (".md", ".markdown"):
+        return "markdown", "markdown"
+    lang = ext.lstrip(".") or "text"
+    aliases = {"txt": "text", "text": "text", "py": "python", "js": "javascript",
+               "ts": "typescript", "yml": "yaml", "html": "html", "htm": "html",
+               "sh": "bash", "zsh": "bash", "rb": "ruby", "rs": "rust"}
+    return "text", aliases.get(lang, lang)
+
+
+@app.route("/api/preview/text/<int:msg_id>")
+def api_preview_text(msg_id):
+    """Return decoded text/code/markdown content as JSON for inline preview."""
+    import tempfile
+    import shutil
+    entry = index.find(msg_id)
+    if not entry:
+        return jsonify({"error": "not found"}), 404
+    if entry.get("encrypted"):
+        return jsonify({"error": "Encrypted files cannot be previewed. Download instead."}), 415
+    info = _text_preview_info(entry.get("name") or "")
+    if not info:
+        return jsonify({"error": "Preview not supported for this file type"}), 415
+    size = entry.get("size", 0)
+    if size > TEXT_PREVIEW_MAX:
+        return jsonify({"error": "File too large to preview (>1MB)"}), 413
+    tmp_dir = Path(tempfile.mkdtemp(prefix="zzodrive-prev-"))
+    tmp_file = tmp_dir / _safe_filename(entry["name"])
+    try:
+        telegram_client.download_to_file(msg_id, tmp_file)
+        raw = tmp_file.read_bytes()
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    truncated = len(raw) > TEXT_PREVIEW_MAX
+    text = raw[:TEXT_PREVIEW_MAX].decode("utf-8", errors="replace")
+    kind, language = info
+    return jsonify({
+        "name": entry.get("name"),
+        "kind": kind,
+        "language": language,
+        "text": text,
+        "truncated": truncated,
+        "size": size,
+    })
+
+
 @app.route("/api/stream/<int:msg_id>")
 def api_stream(msg_id):
     """Stream media to browser with Range support (direct, no queue)."""
@@ -944,11 +1025,359 @@ def api_download(msg_id):
 
 @app.route("/api/delete/<int:msg_id>", methods=["POST"])
 def api_delete(msg_id):
+    """Soft-delete a file (move to Trash). Use trash purge for permanent."""
     try:
-        telegram_client.delete_file(msg_id)
+        entry = index.find(msg_id)
+        if not entry:
+            # A historical version can also be deleted permanently.
+            version = index.get_version(msg_id)
+            if version:
+                entry = version
+                if not telegram_client.purge_version(msg_id, entry=version):
+                    return jsonify({"error": "not found"}), 404
+                return jsonify({"ok": True, "permanent": True})
+            return jsonify({"error": "not found"}), 404
+        if entry.get("deleted_at"):
+            # Already in Trash: second delete purges permanently.
+            telegram_client.purge_trash_entry(msg_id)
+            shares.delete_for_message(msg_id)
+            return jsonify({"ok": True, "permanent": True})
+        ok = telegram_client.trash_file(msg_id)
+        return jsonify({"ok": bool(ok), "trashed": bool(ok)})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+# ---------- Trash ----------
+
+def _trash_days():
+    try:
+        return max(1, int(config.get("ZZODRIVE_TRASH_DAYS") or 30))
+    except (TypeError, ValueError):
+        return 30
+
+
+@app.route("/api/trash")
+def api_trash_list():
+    import time as _t
+    days = _trash_days()
+    now = _t.time()
+    items = []
+    for e in index.list_trash():
+        deleted_at = e.get("deleted_at") or now
+        expires_at = deleted_at + days * 86400
+        item = dict(e)
+        item["expires_at"] = int(expires_at)
+        item["days_left"] = max(0, int((expires_at - now + 86399) // 86400))
+        item["size_human"] = human_size(e.get("size", 0))
+        items.append(item)
+    return jsonify({"files": items, "count": len(items), "retention_days": days})
+
+
+@app.route("/api/trash/restore/<int:msg_id>", methods=["POST"])
+def api_trash_restore(msg_id):
+    try:
+        restored = telegram_client.restore_file(msg_id)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    if not restored:
+        return jsonify({"error": "not found in trash"}), 404
+    # If the original path was occupied, restore() picks a new suffix; keep
+    # channel captions in sync.
+    import threading
+
+    def _bg():
+        try:
+            telegram_client.update_entry_captions([restored])
+        except Exception as e:
+            print(f"[trash restore captions] {e}")
+
+    threading.Thread(target=_bg, daemon=True).start()
+    restored["size_human"] = human_size(restored.get("size", 0))
+    return jsonify({"ok": True, "file": restored})
+
+
+@app.route("/api/trash/<int:msg_id>", methods=["DELETE"])
+def api_trash_purge(msg_id):
+    try:
+        entry = index.find(msg_id)
+        if not entry or not entry.get("deleted_at"):
+            return jsonify({"error": "not found in trash"}), 404
+        ok = telegram_client.purge_trash_entry(msg_id)
+        shares.delete_for_message(msg_id)
+        return jsonify({"ok": bool(ok)})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/trash/empty", methods=["POST"])
+def api_trash_empty():
+    try:
+        count = telegram_client.empty_trash()
+        return jsonify({"ok": True, "removed": count})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+# ---------- Versions ----------
+
+@app.route("/api/versions/<int:msg_id>")
+def api_versions_list(msg_id):
+    entry = index.find(msg_id)
+    if not entry:
+        return jsonify({"error": "not found"}), 404
+    path = entry.get("remote_path") or entry.get("name")
+    versions = index.list_versions(path)
+    for v in versions:
+        v["size_human"] = human_size(v.get("size", 0))
+    current = dict(entry)
+    current["size_human"] = human_size(entry.get("size", 0))
+    return jsonify({"msg_id": msg_id, "remote_path": path,
+                    "current": current, "versions": versions})
+
+
+@app.route("/api/versions/restore/<int:version_id>", methods=["POST"])
+def api_versions_restore(version_id):
+    try:
+        restored = index.restore_version(version_id)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    if not restored:
+        return jsonify({"error": "version not found"}), 404
+    restored["size_human"] = human_size(restored.get("size", 0))
+    return jsonify({"ok": True, "file": restored})
+
+
+@app.route("/api/versions/<int:version_id>", methods=["DELETE"])
+def api_versions_delete(version_id):
+    try:
+        ok = telegram_client.purge_version(version_id)
+        if not ok:
+            return jsonify({"error": "version not found"}), 404
         return jsonify({"ok": True})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/versions/download/<int:version_id>")
+def api_versions_download(version_id):
+    import tempfile
+    import shutil
+    entry = index.get_version(version_id)
+    if not entry:
+        return jsonify({"error": "version not found"}), 404
+    name = entry.get("name") or f"version_{version_id}.bin"
+    tmp_dir = Path(tempfile.mkdtemp(prefix="zzodrive-dl-"))
+    tmp_file = tmp_dir / _safe_filename(name)
+
+    @after_this_request
+    def _cleanup(resp):
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        return resp
+
+    try:
+        telegram_client.download_to_file(entry["msg_id"], tmp_file)
+    except Exception as e:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        return jsonify({"error": str(e)}), 500
+    return send_file(
+        str(tmp_file), as_attachment=True, download_name=name, conditional=True,
+    )
+
+
+# ---------- Share links ----------
+
+@app.route("/api/shares", methods=["GET", "POST"])
+def api_shares():
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        try:
+            msg_id = int(data.get("msg_id"))
+        except (TypeError, ValueError):
+            return jsonify({"error": "msg_id required"}), 400
+        entry = index.find(msg_id)
+        if not entry:
+            return jsonify({"error": "file not found"}), 404
+        try:
+            share = shares.create(
+                msg_id,
+                expires_days=data.get("expires_days"),
+                code=(data.get("code") or "").strip() or None,
+                max_downloads=data.get("max_downloads"),
+            )
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
+        share["name"] = entry["name"]
+        share["path"] = entry.get("remote_path", entry["name"])
+        share["url"] = url_for("public_share", token=share["token"], _external=True)
+        return jsonify({"ok": True, "share": share})
+
+    out = []
+    for share in shares.list_all():
+        entry = index.find_any(share["msg_id"]) or {}
+        share["name"] = entry.get("name")
+        share["path"] = entry.get("remote_path")
+        share["url"] = url_for("public_share", token=share["token"], _external=True)
+        out.append(share)
+    return jsonify({"shares": out})
+
+
+@app.route("/api/shares/<token>", methods=["DELETE"])
+def api_shares_delete(token):
+    ok = shares.delete(token)
+    if not ok:
+        return jsonify({"error": "not found"}), 404
+    return jsonify({"ok": True})
+
+
+@app.route("/s/<token>", methods=["GET", "POST"])
+def public_share(token):
+    raw = shares.get(token)
+    if not raw:
+        return render_template("share.html", share=None, entry=None,
+                               error="not_found", unlocked=False, code_error=False), 404
+    st = shares.status(raw)
+    if st:
+        return render_template("share.html", share=None, entry=None,
+                               error=st, unlocked=False, code_error=False), 410
+    entry = index.find_any(raw["msg_id"])
+    if not entry:
+        return render_template("share.html", share=None, entry=None,
+                               error="not_found", unlocked=False, code_error=False), 404
+    code_error = False
+    unlocked = not raw.get("code_hash")
+    if request.method == "POST":
+        code = request.form.get("code", "")
+        if shares.verify_code(raw, code):
+            session[f"share_{token}"] = True
+            unlocked = True
+        else:
+            code_error = True
+    elif raw.get("code_hash") and session.get(f"share_{token}"):
+        unlocked = True
+    pub = shares.get_public(token)
+    return render_template(
+        "share.html", share=pub, entry=entry, error=None,
+        unlocked=unlocked, code_error=code_error,
+        size_human=human_size(entry.get("size", 0)),
+    )
+
+
+@app.route("/s/<token>/download")
+def public_share_download(token):
+    import tempfile
+    import shutil
+    raw = shares.get(token)
+    if not raw:
+        return Response("Not Found", status=404, mimetype="text/plain")
+    st = shares.status(raw)
+    if st == "expired":
+        return Response("Share link expired", status=410, mimetype="text/plain")
+    if st == "exhausted":
+        return Response("Download limit reached", status=410, mimetype="text/plain")
+    if raw.get("code_hash"):
+        unlocked = bool(session.get(f"share_{token}"))
+        if not unlocked:
+            code = request.args.get("code", "")
+            unlocked = shares.verify_code(raw, code)
+        if not unlocked:
+            return Response("Access code required", status=403, mimetype="text/plain")
+    entry = index.find_any(raw["msg_id"])
+    if not entry:
+        return Response("File missing", status=404, mimetype="text/plain")
+    name = entry.get("name") or "download.bin"
+    tmp_dir = Path(tempfile.mkdtemp(prefix="zzodrive-share-"))
+    tmp_file = tmp_dir / _safe_filename(name)
+
+    @after_this_request
+    def _cleanup(resp):
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        return resp
+
+    try:
+        telegram_client.download_to_file(entry["msg_id"], tmp_file)
+    except Exception as e:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        return Response(f"Download failed: {e}", status=500, mimetype="text/plain")
+    shares.record_download(token)
+    return send_file(str(tmp_file), as_attachment=True, download_name=name,
+                     conditional=True)
+
+
+# ---------- Maintenance: channel scan / index rebuild ----------
+
+@app.route("/api/maintenance/scan", methods=["POST"])
+def api_maintenance_scan():
+    data = request.get_json(silent=True) or {}
+    apply_changes = bool(data.get("apply") or data.get("repair"))
+    repair = bool(data.get("repair"))
+    try:
+        report = maintenance.rebuild(apply=apply_changes, repair=repair)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
+    # Keep response compact for very large channels.
+    report["missing_sample"] = report.get("missing", [])[:20]
+    report["orphans_sample"] = [
+        {"msg_id": e.get("msg_id"), "name": e.get("name"),
+         "remote_path": e.get("remote_path")}
+        for e in report.get("orphans", [])[:20]
+    ]
+    report["missing_count"] = len(report.get("missing", []))
+    report["orphan_count"] = len(report.get("orphans", []))
+    report["broken_count"] = len(report.get("broken_chunks", []))
+    report["duplicate_count"] = len(report.get("duplicates", []))
+    return jsonify({"ok": True, **report})
+
+
+# ---------- Local folder two-way sync ----------
+
+@app.route("/api/sync/status")
+def api_sync_status():
+    state = local_sync.load_state()
+    return jsonify({
+        "folder": config.get("ZZODRIVE_SYNC_FOLDER") or "",
+        "remote_prefix": config.get("ZZODRIVE_SYNC_REMOTE") or "",
+        "configured": bool(config.get("ZZODRIVE_SYNC_FOLDER")),
+        "state_count": len(state),
+        "files": sorted(state.keys())[:200],
+    })
+
+
+@app.route("/api/sync/settings", methods=["POST"])
+def api_sync_settings():
+    data = request.get_json(silent=True) or {}
+    if "folder" in data:
+        folder = str(data.get("folder") or "").strip()
+        if folder:
+            p = Path(folder).expanduser()
+            if not p.is_dir():
+                return jsonify({"error": "Folder does not exist"}), 400
+            config.set_value("ZZODRIVE_SYNC_FOLDER", str(p))
+        else:
+            config.delete("ZZODRIVE_SYNC_FOLDER")
+    if "remote_prefix" in data:
+        prefix = str(data.get("remote_prefix") or "").strip().strip("/")
+        if prefix:
+            config.set_value("ZZODRIVE_SYNC_REMOTE", prefix)
+        else:
+            config.delete("ZZODRIVE_SYNC_REMOTE")
+    return jsonify({"ok": True})
+
+
+@app.route("/api/sync/run", methods=["POST"])
+def api_sync_run():
+    data = request.get_json(silent=True) or {}
+    try:
+        summary = local_sync.run_sync(
+            dry_run=bool(data.get("dry_run")),
+            mirror_deletes=bool(data.get("mirror_deletes")),
+            encrypted=bool(data.get("encrypted")),
+        )
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    return jsonify({"ok": True, **summary})
 
 
 @app.route("/api/stats")
@@ -987,6 +1416,16 @@ def api_settings():
                 config.set_value("ZZODRIVE_PASSWORD", new_pwd)
             else:
                 config.delete("ZZODRIVE_PASSWORD")
+        if "encrypt_names" in data:
+            config.set_value("ZZODRIVE_ENCRYPT_NAMES", "1" if data["encrypt_names"] else "0")
+        if "trash_days" in data:
+            try:
+                days = int(data["trash_days"])
+                if not (1 <= days <= 365):
+                    raise ValueError
+            except (TypeError, ValueError):
+                return jsonify({"error": "trash_days must be 1..365"}), 400
+            config.set_value("ZZODRIVE_TRASH_DAYS", str(days))
         if "owner_id" in data:
             oid = str(data["owner_id"] or "").strip()
             if oid and not oid.isdigit():
@@ -1036,6 +1475,9 @@ def api_settings():
         "api_hash": config.get("ZZODRIVE_API_HASH") or "",
         "api_hash_set": bool(config.get("ZZODRIVE_API_HASH")),
         "encrypted_count": enc_count,
+        "encrypt_names": telegram_client.encrypt_names_enabled(),
+        "trash_days": _trash_days(),
+        "keychain": config._keychain_enabled(),
     })
 
 

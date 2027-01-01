@@ -53,6 +53,40 @@ def human_size(n):
     return f"{n:.2f} PB"
 
 
+def encrypt_names_enabled():
+    """Whether encrypted uploads also hide their file names in captions."""
+    val = config.get("ZZODRIVE_ENCRYPT_NAMES")
+    if val is None:
+        return True
+    return str(val).lower() in ("1", "true", "yes", "on")
+
+
+def caption_path(path, encrypt=False, password=None):
+    """Return the value stored after ``zzodrive:`` in a channel caption."""
+    if encrypt:
+        pwd = password or config.get("ZZODRIVE_PASSWORD")
+        if pwd:
+            try:
+                return crypto.encrypt_text(path, pwd)
+            except Exception as e:
+                print(f"[caption] name encryption failed: {e}")
+    return path
+
+
+def decode_caption_path(raw, password=None):
+    """Decode a caption path token. Returns (path, names_encrypted)."""
+    raw = (raw or "").strip().strip("/")
+    if crypto.is_encrypted_name(raw):
+        pwd = password or config.get("ZZODRIVE_PASSWORD")
+        if not pwd:
+            return raw, True
+        try:
+            return crypto.decrypt_text(raw, pwd).strip("/"), True
+        except Exception:
+            return raw, True
+    return raw, False
+
+
 def _make_cb(task_id):
     """Progress callback for parallel transfers."""
     def cb(**kwargs):
@@ -117,10 +151,13 @@ async def _upload(path: Path, remote_path: str, encrypted: bool, task_id=None):
             progress_cb=cb,
             num_workers=8,
         )
+        caption_path_value = remote_path
+        if encrypted and encrypt_names_enabled():
+            caption_path_value = caption_path(remote_path, True)
         msg = await client.send_file(
             channel,
             uploaded_file,
-            caption=f"zzodrive:{remote_path}",
+            caption=f"zzodrive:{caption_path_value}",
             force_document=True,
         )
         up_size = src_path.stat().st_size
@@ -197,10 +234,13 @@ async def _upload_chunked(path, remote_path, encrypted, task_id=None):
                         progress_cb=chunk_cb,
                         num_workers=4,
                     )
+                    part_caption = f"{remote_path}.part{i+1:03d}"
+                    if encrypted and encrypt_names_enabled():
+                        part_caption = caption_path(part_caption, True)
                     msg = await client.send_file(
                         channel_id,
                         uploaded_file,
-                        caption=f"zzodrive:{remote_path}.part{i+1:03d}",
+                        caption=f"zzodrive:{part_caption}",
                         force_document=True,
                     )
                     last_err = None
@@ -351,7 +391,7 @@ async def _download_chunked(entry, dest_path, task_id=None):
 
 async def _download_to_file(msg_id: int, dest_path: Path, task_id=None):
     channel = int(config.get("ZZODRIVE_CHANNEL_ID"))
-    entry = index.find(msg_id)
+    entry = index.find_any(msg_id)
     encrypted = entry and entry.get("encrypted")
 
     pwd = None
@@ -420,16 +460,22 @@ async def _delete(msg_id: int):
 
 
 async def _update_captions(items):
-    """items: list of (msg_id, new_path)"""
+    """items: list of (msg_id, new_path) or (msg_id, new_path, encrypt_names)"""
     if not items:
         return
     channel = int(config.get("ZZODRIVE_CHANNEL_ID"))
     client = await client_manager._get_client()
-    for msg_id, new_path in items:
+    for item in items:
+        if len(item) == 3:
+            msg_id, new_path, encrypt = item
+        else:
+            msg_id, new_path = item
+            encrypt = False
+        stored_path = caption_path(new_path, bool(encrypt))
         try:
             await client.edit_message(
                 channel, msg_id,
-                text=f"zzodrive:{new_path}",
+                text=f"zzodrive:{stored_path}",
             )
         except Exception as e:
             print(f"[caption update] msg {msg_id}: {e}")
@@ -445,11 +491,12 @@ async def _rename_folder_captions(old_prefix, new_prefix):
     for f in affected:
         old_path = f.get("remote_path", f["name"])
         new_path = new_prefix + old_path[len(old_prefix):]
+        enc = bool(f.get("encrypted") and f.get("names_encrypted"))
         if f.get("chunks"):
             for i, cid in enumerate(f["chunks"]):
-                items.append((cid, f"{new_path}.part{i+1:03d}"))
+                items.append((cid, f"{new_path}.part{i+1:03d}", enc))
         else:
-            items.append((f["msg_id"], new_path))
+            items.append((f["msg_id"], new_path, enc))
     await _update_captions(items)
 
 
@@ -471,19 +518,22 @@ def upload_file(path: Path, remote_path: str = None, encrypted: bool = False, ta
     orig = path.stat().st_size
     size = path.stat().st_size
 
+    enc_names = bool(encrypted and encrypt_names_enabled())
+    real_name = remote_path.rsplit("/", 1)[-1] if remote_path else path.name
     if size > MAX_UPLOAD_BYTES:
         # Chunked
         chunk_ids, up_size = _run(
             _upload_chunked(path, remote_path, encrypted, task_id)
         )
-        index.add(chunk_ids[0], path.name, up_size, remote_path=remote_path,
+        index.add(chunk_ids[0], real_name, up_size, remote_path=remote_path,
                   md5=md5, encrypted=encrypted, original_size=orig,
-                  chunks=chunk_ids)
+                  chunks=chunk_ids, names_encrypted=enc_names)
         return chunk_ids[0]
     else:
         msg_id, up_size = _run(_upload(path, remote_path, encrypted, task_id=task_id))
-        index.add(msg_id, path.name, up_size, remote_path=remote_path,
-                  md5=md5, encrypted=encrypted, original_size=orig)
+        index.add(msg_id, real_name, up_size, remote_path=remote_path,
+                  md5=md5, encrypted=encrypted, original_size=orig,
+                  names_encrypted=enc_names)
         return msg_id
 
 
@@ -534,3 +584,107 @@ def update_captions(items):
 
 def rename_folder_captions(old_prefix, new_prefix):
     return _run(_rename_folder_captions(old_prefix, new_prefix))
+
+
+# ---------- Trash / versions helpers ----------
+
+def _purge_entries_messages(entry):
+    """Delete a file's Telegram messages (all chunks) without touching the index."""
+    if not entry:
+        return
+    msg_ids = entry.get("chunks") or [entry["msg_id"]]
+    for mid in msg_ids:
+        try:
+            _run(_delete(mid))
+        except Exception as e:
+            print(f"[purge] msg {mid}: {e}")
+
+
+def trash_file(msg_id):
+    """Soft-delete: hide the file now, delete from Telegram later."""
+    return index.trash(msg_id)
+
+
+def restore_file(msg_id):
+    return index.restore(msg_id)
+
+
+def purge_trash_entry(msg_id):
+    """Permanently delete one trashed file and its Telegram messages."""
+    entry = index.find(msg_id)
+    if not entry or not entry.get("deleted_at"):
+        return False
+    _purge_entries_messages(entry)
+    index.remove(msg_id)
+    return True
+
+
+def empty_trash():
+    entries = index.list_trash()
+    for e in entries:
+        try:
+            purge_trash_entry(e["msg_id"])
+        except Exception as ex:
+            print(f"[trash] purge {e['msg_id']}: {ex}")
+    return len(entries)
+
+
+def purge_expired_trash(days=30):
+    removed = 0
+    for e in index.expired_trash(days=days):
+        try:
+            if purge_trash_entry(e["msg_id"]):
+                removed += 1
+        except Exception as ex:
+            print(f"[trash] purge expired {e['msg_id']}: {ex}")
+    return removed
+
+
+VERSIONS_KEEP = 5
+
+
+def archive_overwritten(msg_id, replaced_by=None, keep=VERSIONS_KEEP):
+    """Keep an overwritten file in version history instead of deleting it."""
+    entry = index.find(msg_id)
+    if not entry:
+        return None
+    path = entry.get("remote_path") or entry.get("name")
+    vid = index.move_to_versions(msg_id, replaced_by=replaced_by)
+    for old in index.prune_versions(path, keep=keep):
+        try:
+            _purge_entries_messages(old)
+        except Exception as e:
+            print(f"[versions] prune {old.get('msg_id')}: {e}")
+    return vid
+
+
+def purge_version(version_id, entry=None):
+    """Delete a version row and its Telegram messages."""
+    entry = entry or index.delete_version(version_id)
+    if not entry:
+        return False
+    _purge_entries_messages(entry)
+    return True
+
+
+def purge_message(msg_id):
+    """Delete a single Telegram message ID (internal helper for other modules)."""
+    try:
+        _run(_delete(msg_id))
+    except Exception as e:
+        print(f"[purge message] {msg_id}: {e}")
+
+
+def update_entry_captions(entries):
+    """Update captions for a list of index entries after a path change."""
+    items = []
+    for f in entries or []:
+        old_path = f.get("remote_path", f.get("name"))
+        enc = bool(f.get("encrypted") and f.get("names_encrypted"))
+        if f.get("chunks"):
+            for i, cid in enumerate(f["chunks"]):
+                items.append((cid, f"{old_path}.part{i+1:03d}", enc))
+        else:
+            items.append((f["msg_id"], old_path, enc))
+    if items:
+        update_captions(items)
