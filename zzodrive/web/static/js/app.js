@@ -46,9 +46,12 @@ function closeSettings() {
 
 // close modal on backdrop click
 document.addEventListener("click", (e) => {
-  if (e.target.classList?.contains("modal")) {
-    e.target.classList.remove("open");
+  if (!e.target.classList?.contains("modal")) return;
+  if (e.target.id === "upload-modal") {
+    closeUpload();
+    return;
   }
+  e.target.classList.remove("open");
 });
 
 // ---------- Files list ----------
@@ -480,7 +483,8 @@ function uploadFormatSize(n) {
 }
 
 function uploadFileMeta(name) {
-  const ext = (String(name).split(".").pop() || "").toLowerCase();
+  const base = String(name || "").split("/").pop() || "";
+  const ext = base.includes(".") ? (base.split(".").pop() || "").toLowerCase() : "";
   const groups = {
     img: ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "bmp", "svg", "tiff", "avif"],
     vid: ["mp4", "mkv", "mov", "webm", "m4v", "avi", "flv", "wmv"],
@@ -526,7 +530,7 @@ function initUpload() {
   });
 
   dz.addEventListener("keydown", (e) => {
-    if (uploadRunning) return;
+    if (uploadRunning || e.target !== dz) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       fi.click();
@@ -1618,9 +1622,12 @@ async function clearProxy() {
 
 // ---------- generic close-on-backdrop ----------
 document.addEventListener("click", (e) => {
-  if (e.target.classList?.contains("modal")) {
-    e.target.classList.remove("open");
+  if (!e.target.classList?.contains("modal")) return;
+  if (e.target.id === "upload-modal") {
+    closeUpload();
+    return;
   }
+  e.target.classList.remove("open");
 });
 
 

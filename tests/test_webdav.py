@@ -343,3 +343,40 @@ def test_dav_remote_gets_basic_challenge(tmp_config, client):
         headers={"Authorization": f"Basic {token}"},
     )
     assert res.status_code == 207
+
+
+def test_propfind_hides_hidden_folders(client, tmp_config):
+    folders.add_empty(".secret")
+    folders.add_empty("visible")
+    res = client.open("/dav/", method="PROPFIND", headers={"Depth": "1"})
+    hrefs = [h for h, _ in _rows(_xml(res))]
+    assert "/dav/.secret/" not in hrefs
+    assert "/dav/visible/" in hrefs
+
+
+def test_put_into_folder_path_is_rejected(client, tmp_config):
+    folders.add_empty("docs")
+    res = client.put("/dav/docs", data=b"x")
+    assert res.status_code == 405
+
+
+def test_get_supports_range_requests(client, tmp_config, monkeypatch):
+    _seed()
+    monkeypatch.setattr(
+        telegram_client, "download_to_file",
+        lambda msg_id, dest: open(dest, "wb").write(b"0123456789abcdefghij"),
+    )
+    res = client.get("/dav/docs/a.txt", headers={"Range": "bytes=0-4"})
+    assert res.status_code == 206
+    assert res.data == b"01234"
+    assert res.headers["Content-Range"].startswith("bytes 0-4/20")
+
+
+def test_move_folder_into_itself_is_rejected(client, tmp_config):
+    _seed()
+    res = client.open(
+        "/dav/docs", method="MOVE",
+        headers={"Destination": "http://127.0.0.1:8765/dav/docs/sub/docs"},
+    )
+    assert res.status_code == 409
+    assert index.find(1)["remote_path"] == "docs/a.txt"

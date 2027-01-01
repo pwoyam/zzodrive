@@ -94,12 +94,23 @@ def _all_files_visible():
 
 def _folder_set(files):
     paths = [_file_path(f) for f in files]
-    all_folders = set(folders.all_folders(paths))
+    all_folders = {f for f in folders.all_folders(paths) if not is_hidden(f)}
     for ef in folders.empty_folders():
         norm = folders.normalize(ef)
         if norm and not is_hidden(norm):
             all_folders.add(norm)
     return all_folders
+
+
+def _child_folders(path, files):
+    """Direct child folder names of ``path``, without hidden folders."""
+    paths = [_file_path(f) for f in files]
+    out = []
+    for child in folders.children_of(path, paths):
+        full = f"{path}/{child}" if path else child
+        if not is_hidden(full):
+            out.append(child)
+    return out
 
 
 def _is_folder(path, files):
@@ -215,13 +226,13 @@ def build_propfind(path, depth, files=None):
             modified=_folder_modified("", files), quota=quota,
         ))
         if depth != "0":
-            for child in folders.children_of("", [_file_path(f) for f in files]):
+            for child in _child_folders("", files):
                 child_path = child
                 responses.append(_prop_xml(
                     resource_href(child_path, True), True, child,
                     modified=_folder_modified(child_path, files), quota=quota,
                 ))
-            for f in sorted(folders.files_in("", files), key=lambda x: x["name"].lower()):
+            for f in sorted(folders.files_in("", files), key=lambda x: _file_path(x).lower()):
                 fp = _file_path(f)
                 name = fp.rsplit("/", 1)[-1]
                 responses.append(_prop_xml(
@@ -240,13 +251,13 @@ def build_propfind(path, depth, files=None):
                 modified=_folder_modified(path, files), quota=quota,
             ))
             if depth != "0":
-                for child in folders.children_of(path, [_file_path(f) for f in files]):
+                for child in _child_folders(path, files):
                     child_path = f"{path}/{child}"
                     responses.append(_prop_xml(
                         resource_href(child_path, True), True, child,
                         modified=_folder_modified(child_path, files), quota=quota,
                     ))
-                for f in sorted(folders.files_in(path, files), key=lambda x: x["name"].lower()):
+                for f in sorted(folders.files_in(path, files), key=lambda x: _file_path(x).lower()):
                     fp = _file_path(f)
                     fname = fp.rsplit("/", 1)[-1]
                     responses.append(_prop_xml(
@@ -433,6 +444,8 @@ def dav_endpoint(path):
         parent = clean.rsplit("/", 1)[0] if "/" in clean else ""
         if not _is_folder(parent, files):
             return Response("Parent folder missing", status=409, mimetype="text/plain")
+        if _is_folder(clean, files):
+            return Response("A folder with that name exists", status=405, mimetype="text/plain")
         old_matches = _find_files(clean, files)
 
         tmp = None
@@ -551,6 +564,9 @@ def _handle_move(src):
     src_file_matches = _find_files(src, files)
     if not src_is_folder and not src_file_matches:
         return Response("Not Found", status=404, mimetype="text/plain")
+
+    if src_is_folder and dest.startswith(src + "/"):
+        return Response("Cannot move a folder into itself", status=409, mimetype="text/plain")
 
     # Destination parent must exist.
     dest_parent = dest.rsplit("/", 1)[0] if "/" in dest else ""
