@@ -17,6 +17,7 @@ def tmp_config(tmp_path, monkeypatch):
     monkeypatch.setattr(index, "INDEX_DB", tmp_path / "index.db")
     monkeypatch.setattr(index, "INDEX_JSON", tmp_path / "index.json")
     monkeypatch.setattr(index, "_initialized", False)
+    monkeypatch.setattr(index, "_last_backup_at", 0.0)
     yield tmp_path
 
 

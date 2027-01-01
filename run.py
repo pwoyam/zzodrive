@@ -52,6 +52,8 @@ if missing:
 
 # ---------- start app ----------
 from zzodrive.web.app import app  # noqa: E402
+from zzodrive import auth  # noqa: E402
+from zzodrive.version import VERSION  # noqa: E402
 
 
 # Default: bind to localhost only (secure).
@@ -59,6 +61,11 @@ from zzodrive.web.app import app  # noqa: E402
 MOBILE_FLAG = "--mobile" in sys.argv
 LAN_MODE = MOBILE_FLAG or os.environ.get("ZZODRIVE_LAN", "").lower() in ("1", "true", "yes")
 HOST = "0.0.0.0" if LAN_MODE else "127.0.0.1"
+
+# Tell the auth layer the server is reachable from the LAN. If the access
+# token is later disabled, remote requests fail closed instead of being
+# served without authentication (see auth.check_auth).
+auth.set_lan_bind(LAN_MODE)
 
 
 def _local_ip():
@@ -99,13 +106,12 @@ def open_browser_later():
 def main():
     print()
     print("=" * 60)
-    print("         🚀  zzoDrive v3.0.1 is starting")
+    print(f"         🚀  zzoDrive v{VERSION} is starting")
     print("=" * 60)
     print()
 
     if LAN_MODE:
         # in LAN mode, show the access token
-        from zzodrive import auth
         token = auth.get_or_create_token()
         print(f"  Local URL : http://127.0.0.1:{PORT}")
         print(f"  LAN URL   : http://{LOCAL_IP}:{PORT}")
@@ -136,7 +142,9 @@ def main():
 
     threading.Thread(target=_start_sync, daemon=True).start()
 
-    threading.Thread(target=open_browser_later, daemon=True).start()
+    no_browser = os.environ.get("ZZODRIVE_NO_BROWSER", "").lower() in ("1", "true", "yes")
+    if not no_browser:
+        threading.Thread(target=open_browser_later, daemon=True).start()
 
     try:
         try:

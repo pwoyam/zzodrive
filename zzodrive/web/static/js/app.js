@@ -1076,6 +1076,7 @@ function closeSettings() {
 
 async function loadSettings() {
   loadLanStatus();
+  loadBackups();
   try {
     const res = await fetch("/api/settings");
     const data = await res.json();
@@ -1201,11 +1202,102 @@ async function clearPassword() {
 async function resetIndex() {
   if (!confirm(I18N.confirm_reset || "Reset local index? Files on Telegram will NOT be deleted.")) return;
   try {
-    const res = await fetch("/api/reset", { method: "POST" });
+    const res = await fetch("/api/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
     const data = await res.json();
     if (!res.ok || data.error) throw new Error(data.error || "failed");
     toast(I18N.toast_index_reset || "Index reset", "success");
     loadFiles();
+    loadBackups();
+  } catch (e) {
+    toast("Error: " + e.message, "error");
+  }
+}
+
+
+// ---------- Backup & restore ----------
+
+function fmtBackupSize(n) {
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+  return (n / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+async function loadBackups() {
+  const box = document.getElementById("backup-list");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/backups");
+    const data = await res.json();
+    const items = data.backups || [];
+    if (!items.length) {
+      box.textContent = I18N.backup_none || "No backups yet";
+      return;
+    }
+    box.replaceChildren();
+    box.dir = "ltr";
+    items.slice(0, 8).forEach(function (b) {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid rgba(127,127,127,.15);";
+      const name = document.createElement("span");
+      name.textContent = b.name;
+      name.style.cssText = "overflow-wrap:anywhere;";
+      const meta = document.createElement("span");
+      meta.textContent = fmtBackupSize(b.size || 0);
+      meta.style.whiteSpace = "nowrap";
+      row.append(name, meta);
+      box.append(row);
+    });
+  } catch (e) {
+    console.warn("[zzoDrive] loadBackups failed:", e);
+  }
+}
+
+async function createBackup() {
+  try {
+    const res = await fetch("/api/backups", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "failed");
+    toast(I18N.backup_created || "Backup created", "success");
+    loadBackups();
+  } catch (e) {
+    toast("Error: " + e.message, "error");
+  }
+}
+
+function exportIndex() {
+  window.location.href = "/api/index/export";
+}
+
+async function importIndex(mode) {
+  const input = document.getElementById("import-file");
+  const file = input && input.files && input.files[0];
+  if (!file) {
+    toast(I18N.backup_pick_file || "Choose a JSON file first", "error");
+    return;
+  }
+  if (mode === "replace" && !confirm(I18N.backup_import_confirm || "Replace the current index with this file?")) return;
+  try {
+    let parsed;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch (e) {
+      throw new Error(I18N.backup_import_failed || "Import failed");
+    }
+    const res = await fetch("/api/index/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: mode, data: parsed }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "failed");
+    toast((I18N.backup_imported || "Imported") + ": " + data.imported, "success");
+    if (input) input.value = "";
+    loadFiles();
+    loadBackups();
   } catch (e) {
     toast("Error: " + e.message, "error");
   }

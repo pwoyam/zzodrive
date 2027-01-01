@@ -157,6 +157,10 @@
           <span class="settings-tab-icon" style="--ic:#7c3aed"><svg><use href="#i-globe"/></svg></span>
           <span class="settings-tab-label">{{ t('lan_title') }}</span>
         </button>
+        <button type="button" class="settings-tab" data-tab="backup" onclick="settingsTab('backup')">
+          <span class="settings-tab-icon" style="--ic:#0a6fe0"><svg><use href="#i-cloud"/></svg></span>
+          <span class="settings-tab-label">{{ t('backup_title') }}</span>
+        </button>
         <button type="button" class="settings-tab" data-tab="danger" onclick="settingsTab('danger')">
           <span class="settings-tab-icon" style="--ic:#c92a2a"><svg><use href="#i-trash"/></svg></span>
           <span class="settings-tab-label">{{ t('settings_danger_title') }}</span>
@@ -272,6 +276,34 @@
               </button>
             </div>
             <div id="lan-token-box" style="display:none;" dir="ltr"></div>
+          </div>
+        </div>
+
+        <div class="settings-pane" data-pane="backup">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#0a6fe0"><svg><use href="#i-cloud"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ t('backup_title') }}</h2>
+              <p class="settings-pane-desc">{{ t('backup_desc') }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="proxy-buttons" style="flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" onclick="createBackup()">{{ t('backup_create') }}</button>
+              <button type="button" class="btn btn-ghost" onclick="exportIndex()">{{ t('backup_export') }}</button>
+            </div>
+            <p class="muted" style="font-size:12px;margin-top:10px;">{{ t('backup_auto_note') }}</p>
+            <h3 class="group-title" style="margin-top:14px;">{{ t('backup_list_title') }}</h3>
+            <div id="backup-list" class="muted" style="font-size:12px;" dir="ltr">{{ t('backup_none') }}</div>
+          </div>
+          <div class="settings-card">
+            <h3 class="group-title" style="margin-top:0;">{{ t('backup_import') }}</h3>
+            <p class="muted" style="font-size:12px;">{{ t('backup_import_desc') }}</p>
+            <input type="file" id="import-file" accept=".json,application/json" style="margin-top:8px;">
+            <div class="proxy-buttons" style="margin-top:10px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost" onclick="importIndex('merge')">{{ t('backup_import_merge') }}</button>
+              <button type="button" class="btn btn-danger" onclick="importIndex('replace')">{{ t('backup_import_replace') }}</button>
+            </div>
           </div>
         </div>
 

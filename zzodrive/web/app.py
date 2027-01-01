@@ -14,6 +14,7 @@ from flask import (
 
 from .. import config, index, telegram_client, progress, about, folders, auth, client_manager, proxies
 from .. import i18n
+from ..version import VERSION
 
 
 
@@ -79,11 +80,17 @@ import re as _re
 
 
 def _is_local_host(host):
-    """Allow localhost, 127.0.0.1, 192.168.x.x, 10.x.x.x, 172.16-31.x.x"""
+    """Allow localhost, *.local / *.localhost, loopback and private IP hosts."""
     if not host:
         return False
-    hostname = host.split(":")[0]
+    from urllib.parse import urlsplit
+    try:
+        hostname = (urlsplit("//" + host.strip()).hostname or "").lower()
+    except ValueError:
+        return False
     if hostname in ("localhost", "127.0.0.1", "::1"):
+        return True
+    if hostname.endswith(".local") or hostname.endswith(".localhost"):
         return True
     try:
         ip = ipaddress.ip_address(hostname)
@@ -186,7 +193,7 @@ def inject_globals():
             "total_size": human_size(s["total_size"]),
             "encrypted": s["encrypted"],
         },
-        "version": "2.0.0",
+        "version": VERSION,
         "lang": lang,
         "is_rtl": is_rtl,
         "t": lambda key: i18n.t(lang, key),
@@ -1236,6 +1243,77 @@ def api_lan_enable():
 
 @app.route("/api/reset", methods=["POST"])
 def api_reset():
-    from .. import index as idx_mod
-    idx_mod.clear()
-    return jsonify({"ok": True})
+    """Clear the local index. Requires explicit {"confirm": true}; snapshots first."""
+    data = request.get_json(silent=True) or {}
+    if data.get("confirm") is not True:
+        return jsonify({
+            "error": "Resetting the index requires explicit confirmation",
+        }), 400
+    snap = index.backup("before-reset")
+    index.clear()
+    return jsonify({"ok": True, "backup": snap.name})
+
+
+# ---------- Backup / export / import ----------
+
+@app.route("/api/backups", methods=["GET"])
+def api_backups_list():
+    return jsonify({
+        "backups": index.list_backups(),
+        "backup_dir": str(index.backup_dir()),
+        "keep": index.BACKUP_KEEP,
+    })
+
+
+@app.route("/api/backups", methods=["POST"])
+def api_backups_create():
+    try:
+        path = index.backup("manual")
+    except Exception as e:
+        return jsonify({"error": f"Backup failed: {e}"}), 500
+    return jsonify({
+        "ok": True,
+        "file": path.name,
+        "size": path.stat().st_size,
+        "backups": index.list_backups(),
+    })
+
+
+@app.route("/api/index/export")
+def api_index_export():
+    """Download a portable JSON snapshot of the local index."""
+    import time as _t
+    payload = index.export_data()
+    raw = __import__("json").dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+    fname = "zzodrive-index-" + _t.strftime("%Y%m%d-%H%M%S", _t.localtime()) + ".json"
+    resp = send_file(
+        io.BytesIO(raw),
+        mimetype="application/json",
+        as_attachment=True,
+        download_name=fname,
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/index/import", methods=["POST"])
+def api_index_import():
+    """Import an index JSON snapshot. Body: {"mode": "merge"|"replace", "data": {...}}."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "Invalid JSON body"}), 400
+
+    # Accept either {"mode", "data"} or a raw exported snapshot.
+    if "data" in body and "files" not in body:
+        mode = body.get("mode", "merge")
+        payload = body.get("data")
+    else:
+        mode = body.get("mode", "merge")
+        payload = body
+    if mode not in ("merge", "replace"):
+        return jsonify({"error": "mode must be merge or replace"}), 400
+    try:
+        result = index.import_data(payload, mode=mode)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({"ok": True, **result})

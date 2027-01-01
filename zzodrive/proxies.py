@@ -6,25 +6,28 @@ from pathlib import Path
 
 from . import config
 
-PROXIES_FILE = config.CONFIG_DIR / "proxies.json"
+def _proxies_file():
+    return config.CONFIG_DIR / "proxies.json"
 
 
 def _load():
-    if not PROXIES_FILE.exists():
+    path = _proxies_file()
+    if not path.exists():
         return {"proxies": []}
     try:
-        with open(PROXIES_FILE, encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (json.JSONDecodeError, IOError):
         return {"proxies": []}
 
 
 def _save(data):
-    PROXIES_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(PROXIES_FILE, "w", encoding="utf-8") as f:
+    path = _proxies_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
     try:
-        PROXIES_FILE.chmod(0o600)
+        path.chmod(0o600)
     except OSError:
         pass
 

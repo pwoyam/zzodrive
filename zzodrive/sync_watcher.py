@@ -11,7 +11,7 @@ from telethon import events
 from . import config, index, client_manager, chunker
 
 
-_event_handler = None
+_event_handlers = []
 
 
 def _extract_file_info(msg):
@@ -50,10 +50,35 @@ def _extract_file_info(msg):
     }
 
 
+def _apply_caption_edit(msg):
+    """Handle an edited channel caption: keep remote_path in sync.
+
+    zzoDrive stores a file's virtual path in its caption as `zzodrive:<path>`.
+    Only plain (non-chunked) indexed entries are updated; chunk captions end in
+    `.partNNN` and describe storage parts, not the virtual path.
+    Returns True when the index changed.
+    """
+    if not msg or not msg.document:
+        return False
+    try:
+        entry = index.find(msg.id)
+    except Exception:
+        return False
+    if not entry or entry.get("chunks"):
+        return False
+    text = (getattr(msg, "message", "") or "").strip()
+    if not text.startswith("zzodrive:"):
+        return False
+    new_path = text[len("zzodrive:"):].strip().strip("/")
+    if not new_path or new_path == entry.get("remote_path"):
+        return False
+    index.update_remote_path(msg.id, new_path)
+    return True
+
+
 def _register_listener():
-    """Register an event handler on the shared client."""
-    global _event_handler
-    if _event_handler is not None:
+    """Register event handlers on the shared client."""
+    if _event_handlers:
         print("[sync] Listener already registered")
         return
 
@@ -85,6 +110,13 @@ def _register_listener():
         except Exception as e:
             print(f"[sync] handler error: {e}")
 
+    async def _on_edited_message(event):
+        try:
+            if _apply_caption_edit(event.message):
+                print(f"[sync] ✏️ Path updated from caption edit: id={event.message.id}")
+        except Exception as e:
+            print(f"[sync] edit handler error: {e}")
+
     client_manager._ensure_loop()
 
     async def _setup():
@@ -93,13 +125,17 @@ def _register_listener():
             _on_new_message,
             events.NewMessage(chats=[channel_id]),
         )
-        print(f"[sync] Listening for new files in channel {channel_id}")
+        client.add_event_handler(
+            _on_edited_message,
+            events.MessageEdited(chats=[channel_id]),
+        )
+        print(f"[sync] Listening for new/edited files in channel {channel_id}")
         return True
 
     try:
-        result = client_manager.run(_setup())
-        _event_handler = _on_new_message
-        print("[sync] Event listener registered")
+        client_manager.run(_setup())
+        _event_handlers.extend([_on_new_message, _on_edited_message])
+        print("[sync] Event listeners registered")
     except Exception as e:
         print(f"[sync] Failed to register listener: {e}")
 
@@ -110,17 +146,20 @@ def start():
 
 
 def stop():
-    """Remove event listener."""
-    global _event_handler
-    if _event_handler is None:
+    """Remove event listeners."""
+    if not _event_handlers:
         return
     try:
+        handlers = list(_event_handlers)
+
         async def _teardown():
             client = await client_manager._get_client()
-            client.remove_event_handler(_event_handler)
+            for h in handlers:
+                client.remove_event_handler(h)
+
         client_manager.run(_teardown())
-        _event_handler = None
-        print("[sync] Listener removed")
+        _event_handlers.clear()
+        print("[sync] Listeners removed")
     except Exception as e:
         print(f"[sync] teardown error: {e}")
 

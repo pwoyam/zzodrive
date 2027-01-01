@@ -89,6 +89,12 @@ Also included: light, dark and automatic themes, English and Persian, and a phon
 > [!IMPORTANT]
 > The list of files is kept in `~/.zzodrive/` on your computer. Telegram bots cannot read a channel’s history, so zzoDrive **cannot rebuild this list** on a new machine or after an index reset. Back up that folder.
 
+### 🛟 Automatic backups and portable export
+
+- Whenever the index changes, a consistent snapshot of `index.db` (plus `folders.json`) is saved to `~/.zzodrive/backups/` (the newest 20 are kept). Resetting the index takes a fresh snapshot before clearing.
+- **Settings → Backup & restore** can create a backup on demand, **export the index as JSON**, and import it again in *merge* or *replace* mode on another machine. File contents are never included — they stay in your Telegram channel.
+- Resetting the index asks for explicit confirmation, and LAN-mode servers fail closed if the access token is disabled while they are still bound to the network.
+
 There is no zzoDrive account or cloud subscription: the web interface is served locally, and Telegram is the transport and storage layer, with no third-party servers in between.
 
 ## ⬇ Download

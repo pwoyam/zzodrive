@@ -6,7 +6,9 @@ Edit this file to customize the "About" page.
 # ---------- Project info ----------
 PROJECT_NAME = "zzoDrive"
 PROJECT_DESCRIPTION = "Turn your Telegram into a personal cloud drive."
-PROJECT_VERSION = "2.0.0"
+from .version import VERSION as _VERSION
+
+PROJECT_VERSION = _VERSION
 PROJECT_LICENSE = "MIT"
 PROJECT_YEAR = "2026"
 

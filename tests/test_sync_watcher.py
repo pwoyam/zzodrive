@@ -56,3 +56,47 @@ def test_extract_not_part_with_digits_and_ext():
     info = sync_watcher._extract_file_info(msg)
     assert info is not None
     assert info["name"] == "report.part001.txt"
+
+
+# ---------- caption edit sync ----------
+
+def test_apply_caption_edit_updates_path(tmp_config):
+    from zzodrive import index
+    from types import SimpleNamespace
+
+    index.add(msg_id=5, name="a.txt", size=10, remote_path="old/a.txt")
+    msg = SimpleNamespace(id=5, document=object(), message="zzodrive:new/a.txt")
+    assert sync_watcher._apply_caption_edit(msg) is True
+    assert index.find(5)["remote_path"] == "new/a.txt"
+
+
+def test_apply_caption_edit_ignores_unrelated(tmp_config):
+    from zzodrive import index
+    from types import SimpleNamespace
+
+    index.add(msg_id=5, name="a.txt", size=10, remote_path="old/a.txt")
+    # No zzodrive prefix
+    msg = SimpleNamespace(id=5, document=object(), message="just a caption")
+    assert sync_watcher._apply_caption_edit(msg) is False
+    # Unknown message id
+    assert sync_watcher._apply_caption_edit(
+        SimpleNamespace(id=999, document=object(), message="zzodrive:x")
+    ) is False
+    # No document
+    assert sync_watcher._apply_caption_edit(
+        SimpleNamespace(id=5, document=None, message="zzodrive:x")
+    ) is False
+    assert index.find(5)["remote_path"] == "old/a.txt"
+
+
+def test_apply_caption_edit_skips_chunked_entries(tmp_config):
+    from zzodrive import index
+    from types import SimpleNamespace
+
+    index.add(
+        msg_id=10, name="big.bin", size=100, remote_path="big.bin",
+        chunks=[10, 11],
+    )
+    msg = SimpleNamespace(id=10, document=object(), message="zzodrive:big.bin.part001")
+    assert sync_watcher._apply_caption_edit(msg) is False
+    assert index.find(10)["remote_path"] == "big.bin"

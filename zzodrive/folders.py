@@ -8,21 +8,25 @@ from pathlib import Path
 
 from . import config
 
-FOLDERS_FILE = config.CONFIG_DIR / "folders.json"
+def _folders_file():
+    return config.CONFIG_DIR / "folders.json"
 
 
 def _load():
-    if not FOLDERS_FILE.exists():
+    path = _folders_file()
+    if not path.exists():
         return {"empty_folders": []}
     try:
-        with open(FOLDERS_FILE, encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (json.JSONDecodeError, IOError):
         return {"empty_folders": []}
 
 
 def _save(data):
-    with open(FOLDERS_FILE, "w", encoding="utf-8") as f:
+    path = _folders_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 
