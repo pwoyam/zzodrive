@@ -42,7 +42,10 @@ chmod +x "$APP/Contents/Resources/server/zzodrive"
 sed "s/3\.1\.0/$VERSION/g" "$HERE/Info.plist" > "$APP/Contents/Info.plist"
 
 # Icon: reuse the web app icon and build a proper .icns
-ICON_SRC="$ROOT/zzodrive/web/static/images/icon-512.png"
+ICON_SRC="$ROOT/zzodrive/web/static/images/icon-1024.png"
+if [ ! -f "$ICON_SRC" ]; then
+    ICON_SRC="$ROOT/zzodrive/web/static/images/icon-512.png"
+fi
 if [ -f "$ICON_SRC" ]; then
     echo "==> Building AppIcon.icns"
     ICONSET="$ROOT/build/macos/AppIcon.iconset"
@@ -53,6 +56,11 @@ if [ -f "$ICON_SRC" ]; then
         sips -z "$((size * 2))" "$((size * 2))" "$ICON_SRC" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
     done
     iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+fi
+
+# Menu-bar template icon
+if [ -f "$HERE/MenuBarIcon.png" ]; then
+    cp "$HERE/MenuBarIcon.png" "$APP/Contents/Resources/MenuBarIcon.png"
 fi
 
 # Ad-hoc sign so Gatekeeper/LaunchServices treat the bundle as a valid app.

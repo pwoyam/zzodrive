@@ -41,23 +41,63 @@
 
 <!-- Upload Modal -->
 <div id="upload-modal" class="modal">
-  <div class="modal-content proxy-apple">
-    <button type="button" class="settings-close" onclick="closeUpload()" aria-label="Close">×</button>
-    <header class="proxy-hero"><span class="proxy-hero-icon"><svg class="icon"><use href="#i-upload-cloud"/></svg></span><h2>{{ t('upload_title') }}</h2></header>
-    <div id="dropzone" class="dropzone settings-card">
-      <p><strong>{{ t('drop_title') }}</strong></p><p class="muted">{{ t('drop_sub') }}</p>
+  <div class="modal-content upload-sheet">
+    <button type="button" class="upload-close" onclick="closeUpload()" aria-label="Close">×</button>
+    <header class="upload-head">
+      <span class="upload-hero-icon"><svg><use href="#i-upload-cloud"/></svg></span>
+      <div class="upload-head-text">
+        <h2>{{ t('upload_title') }}</h2>
+        <p class="upload-dest"><svg class="icon"><use href="#i-folder"/></svg><span>{{ t('upload_to') }}:</span> <strong id="upload-dest-name">{{ t('my_drive') }}</strong></p>
+      </div>
+    </header>
+
+    <div id="dropzone" class="upload-drop" tabindex="0" role="button" aria-label="{{ t('upload_title') }}">
+      <span class="upload-drop-icon"><svg><use href="#i-upload-cloud"/></svg></span>
+      <p class="upload-drop-title"><strong id="upload-drop-title">{{ t('drop_title') }}</strong></p>
+      <p class="muted upload-drop-sub">{{ t('drop_sub') }}</p>
+      <div class="upload-pick">
+        <button type="button" class="btn upload-pick-btn" onclick="event.stopPropagation(); document.getElementById('file-input').click()">
+          <svg class="icon"><use href="#i-file"/></svg> {{ t('choose_files') }}
+        </button>
+        <button type="button" class="btn upload-pick-btn" onclick="event.stopPropagation(); document.getElementById('folder-input').click()">
+          <svg class="icon"><use href="#i-folder"/></svg> {{ t('pick_folder') }}
+        </button>
+      </div>
       <input type="file" id="file-input" multiple hidden>
       <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
-      <button type="button" class="btn btn-ghost" onclick="document.getElementById('folder-input').click()">{{ t('pick_folder') }}</button>
     </div>
-    <label class="settings-card switch-row"><span>{{ t('encrypt_toggle') }}</span><input type="checkbox" role="switch" class="switch" id="encrypt-toggle"></label>
-    <div id="upload-list" class="upload-list"></div>
-    <div id="upload-actions" class="upload-actions proxy-buttons" style="display:none">
-      <button type="button" class="btn btn-ghost" onclick="clearUploadQueue()">{{ t('clear_queue') }}</button>
-      <button type="button" class="btn" id="pause-btn" onclick="togglePause(this)" data-pause="{{ 'Pause queue' if lang != 'fa' else 'توقف صف' }}" data-resume="{{ 'Resume' if lang != 'fa' else 'ادامه' }}">{{ 'Pause queue' if lang != 'fa' else 'توقف صف' }}</button>
-      <button type="button" class="btn btn-primary" onclick="startUpload()" id="upload-confirm-btn">{{ t('upload_confirm') }} (<span id="upload-queue-count">0</span>)</button>
-    </div>
+
+    <label class="upload-encrypt">
+      <span class="upload-encrypt-icon"><svg class="icon"><use href="#i-lock"/></svg></span>
+      <span class="upload-encrypt-text">
+        <strong>{{ t('encrypt_toggle') }}</strong>
+        <small class="muted">{{ t('encrypt_hint') }}</small>
+      </span>
+      <input type="checkbox" role="switch" class="switch" id="encrypt-toggle">
+    </label>
+
+    <section id="upload-queue-section" class="upload-queue-section" hidden>
+      <div class="upload-queue-head">
+        <div><strong>{{ t('upload_queue') }}</strong><span id="upload-queue-meta" class="muted"></span></div>
+        <button type="button" class="upload-link-btn" id="upload-clear-btn" onclick="clearUploadQueue()">{{ t('clear_queue') }}</button>
+      </div>
+      <div id="upload-overall" class="upload-overall" hidden>
+        <div class="upload-overall-line"><span id="upload-overall-text"></span><span id="upload-overall-percent">0%</span></div>
+        <div class="up-progress"><div class="up-progress-bar" id="upload-overall-progress"></div></div>
+      </div>
+      <div id="upload-list" class="upload-list"></div>
+    </section>
+
     <div id="upload-status-summary" class="upload-status-summary" style="display:none"></div>
+
+    <div id="upload-actions" class="upload-actions" style="display:none">
+      <button type="button" class="btn upload-pause-btn" id="pause-btn" onclick="togglePause(this)" data-pause="{{ 'Pause' if lang != 'fa' else 'توقف' }}" data-resume="{{ 'Resume' if lang != 'fa' else 'ادامه' }}"><svg class="icon"><use id="pause-icon" href="#i-pause"/></svg><span id="pause-label">{{ 'Pause' if lang != 'fa' else 'توقف' }}</span></button>
+      <button type="button" class="btn btn-primary upload-confirm" onclick="startUpload()" id="upload-confirm-btn">
+        <svg class="icon"><use href="#i-upload"/></svg>
+        <span id="upload-confirm-label">{{ t('upload_confirm') }}</span>
+        <span class="upload-count-pill" id="upload-queue-count">0</span>
+      </button>
+    </div>
   </div>
 </div>
 

@@ -46,6 +46,16 @@ TRANSLATIONS = {
         "status_done": "done",
         "status_failed": "failed",
         "toast_upload_done": "Upload complete",
+        "upload_to": "Destination",
+        "choose_files": "Choose files",
+        "upload_queue": "Files",
+        "upload_all_done": "All files uploaded successfully",
+        "upload_partial": "Finished with some errors",
+        "upload_progress": "Uploading",
+        "remove_from_queue": "Remove from queue",
+        "drop_active": "Release to add files",
+        "encrypt_hint": "Encrypted locally before leaving your computer.",
+        "queue_files": "files",
 
         # Settings modal
         "settings_title": "Settings",
@@ -249,6 +259,16 @@ TRANSLATIONS = {
         "status_done": "انجام شد",
         "status_failed": "خطا",
         "toast_upload_done": "آپلود کامل شد",
+        "upload_to": "مقصد",
+        "choose_files": "انتخاب فایل‌ها",
+        "upload_queue": "فایل‌ها",
+        "upload_all_done": "همهٔ فایل‌ها با موفقیت آپلود شدند",
+        "upload_partial": "آپلود تمام شد، اما بعضی فایل‌ها خطا داشتند",
+        "upload_progress": "در حال آپلود",
+        "remove_from_queue": "حذف از صف",
+        "drop_active": "رها کن تا اضافه شوند",
+        "encrypt_hint": "فایل‌ها قبل از خروج از سیستم به‌صورت محلی رمزنگاری می‌شوند.",
+        "queue_files": "فایل",
 
         # Settings modal
         "settings_title": "تنظیمات",

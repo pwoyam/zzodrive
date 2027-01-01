@@ -294,3 +294,103 @@ a.nav-item{color:var(--tx);text-decoration:none}
   .more-card h4:first-of-type{margin-top:4px}
   .menu .more-row{min-height:46px;font-size:15px}
 }
+
+/* ---------- Upload sheet (redesigned) ---------- */
+.upload-sheet{width:min(620px,100%);padding:22px;position:relative;border-radius:24px;background:var(--win);border:1px solid var(--edge);box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.upload-close{position:absolute;top:14px;inset-inline-end:14px;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--sel);color:var(--mu);font-size:20px;line-height:1;display:grid;place-items:center;z-index:2}
+.upload-close:hover{background:var(--sel);color:var(--tx)}
+.upload-head{display:flex;align-items:center;gap:14px;margin-bottom:18px;padding-inline-end:32px}
+.upload-hero-icon{width:52px;height:52px;flex:none;border-radius:16px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#58a6ff,#2f6bf3 55%,#4338ca);box-shadow:0 10px 22px rgba(47,107,243,.35)}
+.upload-hero-icon svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.upload-head-text{min-width:0}
+.upload-head-text h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.upload-dest{margin:4px 0 0;font-size:12.5px;color:var(--mu);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.upload-dest strong{color:var(--tx);font-weight:600;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upload-dest .icon{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8}
+.upload-drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:24px 20px 20px;border-radius:20px;border:2px dashed color-mix(in srgb,var(--blue) 38%,var(--edge));background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 7%,transparent),transparent);cursor:pointer;text-align:center;transition:border-color .18s,background .18s,transform .18s}
+.upload-drop:hover,.upload-drop:focus-visible{border-color:var(--blue);background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 11%,transparent),transparent)}
+.upload-drop.dragover{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent);transform:scale(1.006)}
+.upload-drop-icon{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--blue) 16%,transparent);color:var(--blue);margin-bottom:4px;transition:transform .18s}
+.upload-drop.dragover .upload-drop-icon{transform:translateY(-4px) scale(1.05)}
+.upload-drop-icon svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.upload-drop-title{margin:0;font-size:15px}
+.upload-drop-sub{margin:0;font-size:12.5px}
+.upload-pick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.btn.upload-pick-btn{min-height:36px;border-radius:18px;padding:0 14px;font-size:13px;font-weight:600;background:var(--win);border:1px solid var(--edge);box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.btn.upload-pick-btn:hover{border-color:var(--blue);color:var(--blue)}
+.upload-pick-btn .icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.upload-encrypt{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 12px;border-radius:14px;background:var(--sel);cursor:pointer}
+.upload-encrypt-icon{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--win);color:var(--blue);flex:none}
+.upload-encrypt-icon .icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.upload-encrypt-text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.upload-encrypt-text strong{font-size:13px;font-weight:600}
+.upload-encrypt-text small{font-size:11.5px}
+.upload-encrypt .switch{flex:none}
+.upload-queue-section{margin-top:16px;border:1px solid var(--edge);border-radius:16px;overflow:hidden;background:var(--win)}
+.upload-queue-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--edge);font-size:13px}
+.upload-queue-head strong{font-weight:600}
+#upload-queue-meta{margin-inline-start:2px;font-size:12px}
+.upload-link-btn{border:0;background:none;color:var(--blue);font-size:12.5px;padding:4px 6px;border-radius:8px}
+.upload-link-btn:hover{background:var(--sel)}
+.upload-link-btn:disabled{opacity:.4;cursor:default;background:none}
+.upload-overall{padding:10px 14px 4px;direction:ltr}
+.upload-overall-line{display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin-bottom:6px}
+.upload-list{max-height:min(40dvh,340px);overflow:auto;padding:6px 8px 8px;display:flex;flex-direction:column;gap:6px}
+.upload-list:empty{display:none}
+.upload-item{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:12px;background:var(--sel);margin:0}
+.upload-type{width:38px;height:38px;flex:none;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
+.upload-type .icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.upload-type.img{background:rgba(16,185,129,.16);color:#10b981}
+.upload-type.vid{background:rgba(168,85,247,.16);color:#a855f7}
+.upload-type.aud{background:rgba(245,158,11,.18);color:#f59e0b}
+.upload-type.arc{background:rgba(236,72,153,.15);color:#ec4899}
+.upload-type.doc{background:rgba(59,130,246,.16);color:#3b82f6}
+.upload-type.code{background:rgba(20,184,166,.16);color:#14b8a6}
+.upload-item-body{flex:1;min-width:0}
+.upload-item-head{display:flex;align-items:flex-start;gap:8px}
+.upload-name{flex:1;min-width:0;font-weight:600;font-size:13px;overflow-wrap:anywhere;line-height:1.35}
+.upload-badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap;background:var(--win);color:var(--mu);border:1px solid var(--edge);max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.upload-badge.uploading{color:var(--blue);border-color:color-mix(in srgb,var(--blue) 40%,transparent);background:color-mix(in srgb,var(--blue) 10%,transparent)}
+.upload-badge.done{color:#16a34a;background:rgba(34,197,94,.13);border-color:transparent}
+.upload-badge.error{color:var(--red);background:color-mix(in srgb,var(--red) 13%,transparent);border-color:transparent}
+.upload-remove{width:22px;height:22px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--mu);display:grid;place-items:center;font-size:16px;line-height:1;flex:none}
+.upload-remove:hover{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.upload-sub{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--mu);margin-top:2px}
+.upload-sub-sep{opacity:.6}
+.upload-progress-row{display:flex;align-items:center;gap:8px;margin-top:8px;direction:ltr}
+.upload-item .up-progress{height:5px;border-radius:99px;background:color-mix(in srgb,var(--tx) 10%,transparent);overflow:hidden;flex:1}
+.upload-item .up-progress-bar{height:100%;border-radius:99px;background:linear-gradient(90deg,#2f6bf3,#5aa9ff);transition:width .25s ease;position:relative;overflow:hidden}
+.upload-item.is-uploading .up-progress-bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:uploadShimmer 1.2s linear infinite}
+.upload-item.is-done .up-progress-bar{background:linear-gradient(90deg,#22c55e,#4ade80)}
+.upload-item.is-error .up-progress-bar{background:var(--red)}
+.upload-percent{font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--mu);min-width:38px;text-align:end}
+.upload-item .up-meta{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:11px;color:var(--mu);font-variant-numeric:tabular-nums;direction:ltr}
+.upload-overall .up-progress{height:6px;border-radius:99px;background:color-mix(in srgb,var(--tx) 10%,transparent);overflow:hidden}
+.upload-overall .up-progress-bar{height:100%;border-radius:99px;background:linear-gradient(90deg,#2f6bf3,#5aa9ff);transition:width .25s ease}
+@keyframes uploadShimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.upload-status-summary{display:none;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;font-size:13px;font-weight:600}
+.upload-status-summary .icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.upload-status-summary.success{background:rgba(34,197,94,.13);color:#15803d}
+.upload-status-summary.error{background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red)}
+.upload-status-summary.info{background:var(--sel);color:var(--mu)}
+.upload-actions{display:none;align-items:center;justify-content:flex-end;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--edge)}
+.upload-actions .btn{min-height:38px;border-radius:19px;font-size:13px;font-weight:600}
+.btn.upload-pause-btn{background:var(--win);border:1px solid var(--edge)}
+.btn.upload-pause-btn .icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.btn.upload-pause-btn.paused{color:var(--blue);border-color:var(--blue)}
+.btn.upload-confirm{padding-inline:16px 10px;gap:8px;background:linear-gradient(135deg,#2f6bf3,#1e50d6);box-shadow:0 8px 20px rgba(47,107,243,.32)}
+.btn.upload-confirm .icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.upload-count-pill{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:rgba(255,255,255,.22);font-size:12px;font-weight:700}
+.upload-actions .btn:disabled{opacity:.55;cursor:default;box-shadow:none}
+@media(prefers-color-scheme:dark){
+  .upload-status-summary.success{color:#4ade80}
+}
+@media(max-width:720px){
+  .upload-sheet{padding:18px 16px;border-radius:22px 22px 0 0}
+  .upload-list{max-height:34dvh}
+  .upload-actions{position:sticky;bottom:0;background:var(--win);padding-bottom:4px}
+  .upload-drop{padding:20px 14px 18px}
+  .upload-head{gap:12px}
+  .upload-hero-icon{width:44px;height:44px;border-radius:14px}
+  .upload-hero-icon svg{width:24px;height:24px}
+}
