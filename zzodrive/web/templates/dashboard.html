@@ -41,23 +41,63 @@
 
 <!-- Upload Modal -->
 <div id="upload-modal" class="modal">
-  <div class="modal-content proxy-apple">
-    <button type="button" class="settings-close" onclick="closeUpload()" aria-label="Close">×</button>
-    <header class="proxy-hero"><span class="proxy-hero-icon"><svg class="icon"><use href="#i-upload-cloud"/></svg></span><h2>{{ t('upload_title') }}</h2></header>
-    <div id="dropzone" class="dropzone settings-card">
-      <p><strong>{{ t('drop_title') }}</strong></p><p class="muted">{{ t('drop_sub') }}</p>
+  <div class="modal-content upload-sheet">
+    <button type="button" class="upload-close" onclick="closeUpload()" aria-label="Close">×</button>
+    <header class="upload-head">
+      <span class="upload-hero-icon"><svg><use href="#i-upload-cloud"/></svg></span>
+      <div class="upload-head-text">
+        <h2>{{ t('upload_title') }}</h2>
+        <p class="upload-dest"><svg class="icon"><use href="#i-folder"/></svg><span>{{ t('upload_to') }}:</span> <strong id="upload-dest-name">{{ t('my_drive') }}</strong></p>
+      </div>
+    </header>
+
+    <div id="dropzone" class="upload-drop" tabindex="0" role="button" aria-label="{{ t('upload_title') }}">
+      <span class="upload-drop-icon"><svg><use href="#i-upload-cloud"/></svg></span>
+      <p class="upload-drop-title"><strong id="upload-drop-title">{{ t('drop_title') }}</strong></p>
+      <p class="muted upload-drop-sub">{{ t('drop_sub') }}</p>
+      <div class="upload-pick">
+        <button type="button" class="btn upload-pick-btn" onclick="event.stopPropagation(); document.getElementById('file-input').click()">
+          <svg class="icon"><use href="#i-file"/></svg> {{ t('choose_files') }}
+        </button>
+        <button type="button" class="btn upload-pick-btn" onclick="event.stopPropagation(); document.getElementById('folder-input').click()">
+          <svg class="icon"><use href="#i-folder"/></svg> {{ t('pick_folder') }}
+        </button>
+      </div>
       <input type="file" id="file-input" multiple hidden>
       <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
-      <button type="button" class="btn btn-ghost" onclick="document.getElementById('folder-input').click()">{{ t('pick_folder') }}</button>
     </div>
-    <label class="settings-card switch-row"><span>{{ t('encrypt_toggle') }}</span><input type="checkbox" role="switch" class="switch" id="encrypt-toggle"></label>
-    <div id="upload-list" class="upload-list"></div>
-    <div id="upload-actions" class="upload-actions proxy-buttons" style="display:none">
-      <button type="button" class="btn btn-ghost" onclick="clearUploadQueue()">{{ t('clear_queue') }}</button>
-      <button type="button" class="btn" id="pause-btn" onclick="togglePause(this)" data-pause="{{ 'Pause queue' if lang != 'fa' else 'توقف صف' }}" data-resume="{{ 'Resume' if lang != 'fa' else 'ادامه' }}">{{ 'Pause queue' if lang != 'fa' else 'توقف صف' }}</button>
-      <button type="button" class="btn btn-primary" onclick="startUpload()" id="upload-confirm-btn">{{ t('upload_confirm') }} (<span id="upload-queue-count">0</span>)</button>
-    </div>
+
+    <label class="upload-encrypt">
+      <span class="upload-encrypt-icon"><svg class="icon"><use href="#i-lock"/></svg></span>
+      <span class="upload-encrypt-text">
+        <strong>{{ t('encrypt_toggle') }}</strong>
+        <small class="muted">{{ t('encrypt_hint') }}</small>
+      </span>
+      <input type="checkbox" role="switch" class="switch" id="encrypt-toggle">
+    </label>
+
+    <section id="upload-queue-section" class="upload-queue-section" hidden>
+      <div class="upload-queue-head">
+        <div><strong>{{ t('upload_queue') }}</strong><span id="upload-queue-meta" class="muted"></span></div>
+        <button type="button" class="upload-link-btn" id="upload-clear-btn" onclick="clearUploadQueue()">{{ t('clear_queue') }}</button>
+      </div>
+      <div id="upload-overall" class="upload-overall" hidden>
+        <div class="upload-overall-line"><span id="upload-overall-text"></span><span id="upload-overall-percent">0%</span></div>
+        <div class="up-progress"><div class="up-progress-bar" id="upload-overall-progress"></div></div>
+      </div>
+      <div id="upload-list" class="upload-list"></div>
+    </section>
+
     <div id="upload-status-summary" class="upload-status-summary" style="display:none"></div>
+
+    <div id="upload-actions" class="upload-actions" style="display:none">
+      <button type="button" class="btn upload-pause-btn" id="pause-btn" onclick="togglePause(this)" data-pause="{{ 'Pause' if lang != 'fa' else 'توقف' }}" data-resume="{{ 'Resume' if lang != 'fa' else 'ادامه' }}"><svg class="icon"><use id="pause-icon" href="#i-pause"/></svg><span id="pause-label">{{ 'Pause' if lang != 'fa' else 'توقف' }}</span></button>
+      <button type="button" class="btn btn-primary upload-confirm" onclick="startUpload()" id="upload-confirm-btn">
+        <svg class="icon"><use href="#i-upload"/></svg>
+        <span id="upload-confirm-label">{{ t('upload_confirm') }}</span>
+        <span class="upload-count-pill" id="upload-queue-count">0</span>
+      </button>
+    </div>
   </div>
 </div>
 
@@ -157,6 +197,26 @@
           <span class="settings-tab-icon" style="--ic:#7c3aed"><svg><use href="#i-globe"/></svg></span>
           <span class="settings-tab-label">{{ t('lan_title') }}</span>
         </button>
+        <button type="button" class="settings-tab" data-tab="backup" onclick="settingsTab('backup')">
+          <span class="settings-tab-icon" style="--ic:#0a6fe0"><svg><use href="#i-cloud"/></svg></span>
+          <span class="settings-tab-label">{{ t('backup_title') }}</span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="trash" onclick="settingsTab('trash')">
+          <span class="settings-tab-icon" style="--ic:#c92a2a"><svg><use href="#i-trash"/></svg></span>
+          <span class="settings-tab-label">{{ 'Trash' if not is_rtl else 'زباله‌دان' }}</span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="shares" onclick="settingsTab('shares')">
+          <span class="settings-tab-icon" style="--ic:#0a6fe0"><svg><use href="#i-link"/></svg></span>
+          <span class="settings-tab-label">{{ 'Share links' if not is_rtl else 'پیوندهای اشتراک' }}</span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="sync" onclick="settingsTab('sync')">
+          <span class="settings-tab-icon" style="--ic:#28c840"><svg><use href="#i-refresh"/></svg></span>
+          <span class="settings-tab-label">{{ 'Local folder sync' if not is_rtl else 'همگام‌سازی پوشه محلی' }}</span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="maintenance" onclick="settingsTab('maintenance')">
+          <span class="settings-tab-icon" style="--ic:#f59e0b"><svg><use href="#i-cpu"/></svg></span>
+          <span class="settings-tab-label">{{ 'Maintenance' if not is_rtl else 'تعمیر و بازسازی' }}</span>
+        </button>
         <button type="button" class="settings-tab" data-tab="danger" onclick="settingsTab('danger')">
           <span class="settings-tab-icon" style="--ic:#c92a2a"><svg><use href="#i-trash"/></svg></span>
           <span class="settings-tab-label">{{ t('settings_danger_title') }}</span>
@@ -181,6 +241,16 @@
               <button class="btn btn-primary" onclick="savePassword()">{{ t('btn_save') }}</button>
             </div>
             <button class="btn btn-ghost" onclick="clearPassword()" style="margin-top:8px;">{{ t('btn_clear_pwd') }}</button>
+          </div>
+          <div class="settings-card">
+            <label class="settings-field-row" style="cursor:pointer;">
+              <div>
+                <div class="settings-field-label">{{ 'Encrypt file names' if not is_rtl else 'رمزگذاری نام فایل‌ها' }}</div>
+                <p class="muted" style="font-size:12px;margin:4px 0 0;">{{ 'Hide paths in channel captions for encrypted uploads.' if not is_rtl else 'مسیر فایل‌های رمزشده در کپشن کانال پنهان می‌شود.' }}</p>
+              </div>
+              <input type="checkbox" role="switch" class="switch" id="encrypt-names-toggle" onchange="saveEncryptNames(this.checked)">
+            </label>
+            <p id="keychain-status" class="muted" style="font-size:12px;margin-top:10px;"></p>
           </div>
         </div>
 
@@ -272,6 +342,108 @@
               </button>
             </div>
             <div id="lan-token-box" style="display:none;" dir="ltr"></div>
+          </div>
+        </div>
+
+        <div class="settings-pane" data-pane="backup">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#0a6fe0"><svg><use href="#i-cloud"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ t('backup_title') }}</h2>
+              <p class="settings-pane-desc">{{ t('backup_desc') }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="proxy-buttons" style="flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" onclick="createBackup()">{{ t('backup_create') }}</button>
+              <button type="button" class="btn btn-ghost" onclick="exportIndex()">{{ t('backup_export') }}</button>
+            </div>
+            <p class="muted" style="font-size:12px;margin-top:10px;">{{ t('backup_auto_note') }}</p>
+            <h3 class="group-title" style="margin-top:14px;">{{ t('backup_list_title') }}</h3>
+            <div id="backup-list" class="muted" style="font-size:12px;" dir="ltr">{{ t('backup_none') }}</div>
+          </div>
+          <div class="settings-card">
+            <h3 class="group-title" style="margin-top:0;">{{ t('backup_import') }}</h3>
+            <p class="muted" style="font-size:12px;">{{ t('backup_import_desc') }}</p>
+            <input type="file" id="import-file" accept=".json,application/json" style="margin-top:8px;">
+            <div class="proxy-buttons" style="margin-top:10px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost" onclick="importIndex('merge')">{{ t('backup_import_merge') }}</button>
+              <button type="button" class="btn btn-danger" onclick="importIndex('replace')">{{ t('backup_import_replace') }}</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-pane" data-pane="trash">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#c92a2a"><svg><use href="#i-trash"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ 'Trash' if not is_rtl else 'زباله‌دان' }}</h2>
+              <p class="settings-pane-desc">{{ 'Deleted files are kept here before being removed permanently.' if not is_rtl else 'فایل‌های حذف‌شده تا پاک‌سازی نهایی اینجا نگه داشته می‌شوند.' }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+              <span class="muted" style="font-size:12px;" id="trash-retention-note"></span>
+              <button type="button" class="btn btn-danger" onclick="emptyTrash()">{{ 'Empty trash' if not is_rtl else 'خالی کردن زباله‌دان' }}</button>
+            </div>
+            <div id="trash-list" class="simple-list"><div class="muted">{{ 'Loading…' if not is_rtl else 'در حال بارگذاری…' }}</div></div>
+          </div>
+        </div>
+
+        <div class="settings-pane" data-pane="shares">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#0a6fe0"><svg><use href="#i-link"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ 'Share links' if not is_rtl else 'پیوندهای اشتراک' }}</h2>
+              <p class="settings-pane-desc">{{ 'Create expiring, code-protected download links from any file menu.' if not is_rtl else 'از منوی هر فایل، پیوند دانلود زمان‌دار و کددار بسازید.' }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div id="shares-list" class="simple-list"><div class="muted">{{ 'Loading…' if not is_rtl else 'در حال بارگذاری…' }}</div></div>
+          </div>
+        </div>
+
+        <div class="settings-pane" data-pane="sync">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#28c840"><svg><use href="#i-refresh"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ 'Local folder sync' if not is_rtl else 'همگام‌سازی پوشه محلی' }}</h2>
+              <p class="settings-pane-desc">{{ 'Two-way sync between a folder on this computer and a folder in zzoDrive.' if not is_rtl else 'همگام‌سازی دوطرفه بین یک پوشه روی این کامپیوتر و یک پوشه در zzoDrive.' }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <label class="settings-field-label" style="display:block;margin-bottom:4px;">{{ 'Local folder' if not is_rtl else 'پوشه محلی' }}</label>
+            <input type="text" id="sync-folder-input" placeholder="/Users/you/Documents/Sync" dir="ltr">
+            <label class="settings-field-label" style="display:block;margin:10px 0 4px;">{{ 'Remote folder (optional)' if not is_rtl else 'پوشه مقصد در درایو (اختیاری)' }}</label>
+            <input type="text" id="sync-remote-input" placeholder="backup/laptop" dir="ltr">
+            <label class="settings-check" style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;">
+              <input type="checkbox" id="sync-mirror-deletes">
+              <span>{{ 'Mirror deletions (delete the other side too)' if not is_rtl else 'همگام‌سازی حذف‌ها (حذف در یک طرف، طرف دیگر را هم حذف کند)' }}</span>
+            </label>
+            <div class="row" style="margin-top:12px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost" onclick="saveSyncSettings()">{{ 'Save settings' if not is_rtl else 'ذخیره تنظیمات' }}</button>
+              <button type="button" class="btn btn-ghost" onclick="runSync(true)">{{ 'Preview changes' if not is_rtl else 'پیش‌نمایش تغییرات' }}</button>
+              <button type="button" class="btn btn-primary" onclick="runSync(false)">{{ 'Sync now' if not is_rtl else 'همگام‌سازی' }}</button>
+            </div>
+            <div id="sync-report" class="report-box" style="display:none;"></div>
+          </div>
+        </div>
+
+        <div class="settings-pane" data-pane="maintenance">
+          <div class="settings-pane-head">
+            <div class="settings-pane-icon" style="--ic:#f59e0b"><svg><use href="#i-cpu"/></svg></div>
+            <div>
+              <h2 class="settings-pane-title">{{ 'Maintenance & repair' if not is_rtl else 'تعمیر و بازسازی' }}</h2>
+              <p class="settings-pane-desc">{{ 'Scan the Telegram channel, rebuild a lost index, or remove entries whose messages were deleted.' if not is_rtl else 'کانال تلگرام را اسکن کنید، ایندکس ازدست‌رفته را بازسازی کنید یا ردیف‌های بی‌پیام را حذف کنید.' }}</p>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="row" style="flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost" onclick="runMaintenance(false, false)">{{ 'Scan channel' if not is_rtl else 'اسکن کانال' }}</button>
+              <button type="button" class="btn btn-primary" onclick="runMaintenance(true, false)">{{ 'Add missing files' if not is_rtl else 'افزودن فایل‌های جاافتاده' }}</button>
+              <button type="button" class="btn btn-danger" onclick="runMaintenance(true, true)">{{ 'Full repair' if not is_rtl else 'تعمیر کامل' }}</button>
+            </div>
+            <div id="maintenance-report" class="report-box" style="display:none;"></div>
           </div>
         </div>
 
@@ -371,6 +543,40 @@
       <div class="stars-hint">{{ t('rate_star_help') }}</div>
 
       <div class="about-footer">{{ about.project_name }} v{{ about.project_version }} · {{ about.project_license }} · © {{ about.project_year }} {{ about.creator_name }}</div>
+    </div>
+  </div>
+</div>
+
+
+<!-- Versions modal -->
+<div id="versions-modal" class="modal">
+  <div class="modal-content" style="max-width:620px;">
+    <div class="modal-header">
+      <h2>{{ 'File versions' if not is_rtl else 'نسخه‌های فایل' }} — <span id="versions-title" style="font-weight:500;"></span></h2>
+      <button class="modal-close" onclick="closeVersions()">×</button>
+    </div>
+    <div class="modal-body"><div id="versions-list" class="simple-list"></div></div>
+  </div>
+</div>
+
+<!-- Share modal -->
+<div id="share-modal" class="modal">
+  <div class="modal-content" style="max-width:520px;">
+    <div class="modal-header">
+      <h2>{{ 'Share file' if not is_rtl else 'اشتراک‌گذاری فایل' }} — <span id="share-file-name" style="font-weight:500;"></span></h2>
+      <button class="modal-close" onclick="closeShareDialog()">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="settings-field-label" style="display:block;margin-bottom:4px;">{{ 'Expires after (days, empty = never)' if not is_rtl else 'انقضا بعد از چند روز (خالی = بدون انقضا)' }}</label>
+      <input type="number" id="share-expires" min="1" placeholder="7" dir="ltr">
+      <label class="settings-field-label" style="display:block;margin:10px 0 4px;">{{ 'Access code (optional)' if not is_rtl else 'کد دسترسی (اختیاری)' }}</label>
+      <input type="text" id="share-code" autocomplete="off" dir="ltr">
+      <label class="settings-field-label" style="display:block;margin:10px 0 4px;">{{ 'Max downloads (optional)' if not is_rtl else 'حداکثر تعداد دانلود (اختیاری)' }}</label>
+      <input type="number" id="share-max-downloads" min="1" placeholder="10" dir="ltr">
+      <div class="row" style="margin-top:12px;">
+        <button type="button" class="btn btn-primary" onclick="createShareLink()">{{ 'Create link' if not is_rtl else 'ساخت پیوند' }}</button>
+      </div>
+      <div id="share-result" class="share-result" style="display:none;"></div>
     </div>
   </div>
 </div>

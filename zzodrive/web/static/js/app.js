@@ -17,24 +17,41 @@ function toast(msg, kind = "success") {
 // ---------- Modal helpers ----------
 function showUpload() {
   $("#upload-modal")?.classList.add("open");
+  updateUploadDestination();
 }
+
 function closeUpload() {
+  if (uploadRunning) {
+    toast(I18N.upload_progress || "Upload in progress", "info");
+    return;
+  }
   $("#upload-modal")?.classList.remove("open");
-  // reset state so next open is clean
-  if (uploadQueue.length === 0) {
+  // Finished/failed items are only useful while the dialog is open.
+  if (uploadQueue.length && uploadQueue.every((it) => it.status === "done" || it.status === "error")) {
+    uploadQueue = [];
+    uploadPaused = false;
+    renderUploadQueue();
+    showUploadActions();
     const summary = document.getElementById("upload-status-summary");
-    if (summary) summary.style.display = "none";
+    if (summary) { summary.style.display = "none"; summary.innerHTML = ""; }
+  } else if (!uploadQueue.length) {
+    const summary = document.getElementById("upload-status-summary");
+    if (summary) { summary.style.display = "none"; summary.innerHTML = ""; }
   }
 }
+
 function closeSettings() {
   $("#settings-modal")?.classList.remove("open");
 }
 
 // close modal on backdrop click
 document.addEventListener("click", (e) => {
-  if (e.target.classList?.contains("modal")) {
-    e.target.classList.remove("open");
+  if (!e.target.classList?.contains("modal")) return;
+  if (e.target.id === "upload-modal") {
+    closeUpload();
+    return;
   }
+  e.target.classList.remove("open");
 });
 
 // ---------- Files list ----------
@@ -453,20 +470,71 @@ async function deleteFile(id) {
 
 // ---------- Upload ----------
 let uploadQueue = [];
+let uploadRunning = false;
+let uploadPaused = false;
+
+function uploadFormatSize(n) {
+  n = Number(n) || 0;
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  const digits = i === 0 ? 0 : (n >= 100 ? 0 : n >= 10 ? 1 : 2);
+  return `${n.toFixed(digits)} ${units[i]}`;
+}
+
+function uploadFileMeta(name) {
+  const base = String(name || "").split("/").pop() || "";
+  const ext = base.includes(".") ? (base.split(".").pop() || "").toLowerCase() : "";
+  const groups = {
+    img: ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "bmp", "svg", "tiff", "avif"],
+    vid: ["mp4", "mkv", "mov", "webm", "m4v", "avi", "flv", "wmv"],
+    aud: ["mp3", "m4a", "wav", "ogg", "opus", "flac", "aac"],
+    arc: ["zip", "rar", "7z", "tar", "gz", "bz2", "xz", "iso", "dmg"],
+    doc: ["pdf", "doc", "docx", "txt", "md", "rtf", "xls", "xlsx", "csv", "ppt", "pptx", "pages", "numbers"],
+    code: ["js", "ts", "py", "html", "css", "json", "xml", "yml", "yaml", "sh", "swift", "java", "c", "cpp", "go", "rs", "php", "sql"],
+  };
+  const icons = { img: "i-file-image", vid: "i-file-video", aud: "i-file-audio", arc: "i-file-archive", doc: "i-file", code: "i-file-code" };
+  for (const [cls, exts] of Object.entries(groups)) {
+    if (exts.includes(ext)) return { cls, icon: icons[cls], label: (ext || "file").toUpperCase() };
+  }
+  return { cls: "doc", icon: "i-file", label: (ext || "FILE").toUpperCase() };
+}
+
+function updateUploadDestination() {
+  const el = document.getElementById("upload-dest-name");
+  if (!el) return;
+  el.textContent = currentFolder ? currentFolder.split("/").pop() : (I18N.my_drive || "My Drive");
+  el.title = currentFolder || "";
+}
 
 function initUpload() {
   const dz = $("#dropzone");
   const fi = $("#file-input");
   const folderInput = $("#folder-input");
+  const modal = $("#upload-modal");
   if (!dz || !fi) return;
 
-  // Remove any previously attached handlers by replacing the node
-  // (defensive: in case of hot reloads)
+  const dropTitle = document.getElementById("upload-drop-title");
+  const defaultDropTitle = dropTitle ? dropTitle.textContent : "";
+  let dragDepth = 0;
+
+  const setDropActive = (active) => {
+    dz.classList.toggle("dragover", active);
+    if (dropTitle) dropTitle.textContent = active ? (I18N.drop_active || defaultDropTitle) : defaultDropTitle;
+  };
 
   dz.addEventListener("click", (e) => {
-    if (e.target.tagName === "BUTTON" || e.target.tagName === "INPUT") return;
-    if (e.target.closest("button")) return;
+    if (uploadRunning) return;
+    if (e.target.closest("button") || e.target.tagName === "INPUT") return;
     fi.click();
+  });
+
+  dz.addEventListener("keydown", (e) => {
+    if (uploadRunning || e.target !== dz) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      fi.click();
+    }
   });
 
   fi.addEventListener("change", () => {
@@ -481,28 +549,33 @@ function initUpload() {
     });
   }
 
-  // === Drag & drop (single handler) ===
   dz.addEventListener("dragenter", (e) => {
     e.preventDefault();
-    dz.classList.add("dragover");
+    dragDepth += 1;
+    setDropActive(true);
   });
   dz.addEventListener("dragover", (e) => {
     e.preventDefault();
-    dz.classList.add("dragover");
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    setDropActive(true);
   });
   dz.addEventListener("dragleave", (e) => {
     e.preventDefault();
-    if (e.target === dz) dz.classList.remove("dragover");
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) setDropActive(false);
   });
 
   dz.addEventListener("drop", async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    dz.classList.remove("dragover");
+    dragDepth = 0;
+    setDropActive(false);
+    if (uploadRunning) {
+      toast(I18N.upload_progress || "Upload in progress", "info");
+      return;
+    }
 
     const files = [];
-
-    // Prefer items API (supports folders)
     if (e.dataTransfer.items && e.dataTransfer.items.length) {
       const tasks = [];
       for (const item of e.dataTransfer.items) {
@@ -517,23 +590,31 @@ function initUpload() {
       }
       await Promise.all(tasks);
     }
-
-    // Fallback: plain files
     if (!files.length && e.dataTransfer.files && e.dataTransfer.files.length) {
       for (const f of e.dataTransfer.files) {
         files.push({ file: f, path: f.webkitRelativePath || f.name });
       }
     }
-
     if (!files.length) {
       console.warn("[zzoDrive] No files in drop event");
       return;
     }
-
     handleFiles(files);
   });
-}
 
+  // Backdrop click: don't lose an upload in progress.
+  if (modal) {
+    modal.addEventListener("click", (e) => {
+      if (e.target !== modal) return;
+      if (uploadRunning) {
+        toast(I18N.upload_progress || "Upload in progress", "info");
+        e.stopPropagation();
+        return;
+      }
+      closeUpload();
+    });
+  }
+}
 
 // Recursively read a FileSystemEntry (folder or file)
 async function walkEntry(entry, prefix, out) {
@@ -551,7 +632,6 @@ async function walkEntry(entry, prefix, out) {
   } else if (entry.isDirectory) {
     const reader = entry.createReader();
     const newPrefix = prefix ? (prefix + "/" + entry.name) : entry.name;
-    // readEntries must be called repeatedly until empty
     while (true) {
       const entries = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
       if (!entries.length) break;
@@ -562,187 +642,347 @@ async function walkEntry(entry, prefix, out) {
   }
 }
 
+function isJunkUploadName(path) {
+  const name = String(path || "").split("/").pop();
+  return name === ".DS_Store" || name === "Thumbs.db" || name === "desktop.ini" || name.startsWith("._");
+}
 
 function handleFiles(files) {
   if (!files || !files.length) return;
+  if (uploadRunning) {
+    toast(I18N.upload_progress || "Upload in progress", "info");
+    return;
+  }
 
   const normalized = files.map((f) => {
-    if (f instanceof File) {
-      return { file: f, path: f.webkitRelativePath || f.name };
-    }
+    if (f instanceof File) return { file: f, path: f.webkitRelativePath || f.name };
     return f;
-  });
+  }).filter((f) => f && f.file && !isJunkUploadName(f.path || f.file.name));
 
-  uploadQueue = uploadQueue.concat(normalized);
+  if (!normalized.length) return;
+
+  // Starting a new selection clears finished/error items from the previous run.
+  uploadQueue = uploadQueue.filter((it) => it.status === "waiting");
+  for (const item of normalized) {
+    const file = item.file;
+    uploadQueue.push({
+      file,
+      path: item.path || file.name || "unnamed",
+      status: "waiting",
+      percent: 0,
+      loaded: 0,
+      total: file.size || 0,
+      current_human: "",
+      total_human: "",
+      speed_human: "",
+      error: "",
+    });
+  }
+  const summary = document.getElementById("upload-status-summary");
+  if (summary) { summary.style.display = "none"; summary.innerHTML = ""; }
   renderUploadQueue();
   showUploadActions();
 }
 
+function uploadItemHtml(item, i) {
+  const name = item.path || item.file?.name || "unknown";
+  const meta = uploadFileMeta(name);
+  const statusLabels = {
+    waiting: I18N.status_waiting || "waiting…",
+    uploading: I18N.status_uploading || "uploading…",
+    done: I18N.status_done || "done",
+    error: I18N.status_failed || "failed",
+  };
+  const pct = Math.max(0, Math.min(100, Number(item.percent) || 0));
+  const removeBtn = item.status === "waiting"
+    ? `<button type="button" class="upload-remove" onclick="removeUploadItem(${i})" title="${escapeHtml(I18N.remove_from_queue || "Remove")}" aria-label="${escapeHtml(I18N.remove_from_queue || "Remove")}">×</button>`
+    : "";
+  return `
+    <div class="upload-item is-${item.status}" data-idx="${i}">
+      <span class="upload-type ${meta.cls}"><svg class="icon"><use href="#${meta.icon}"/></svg></span>
+      <div class="upload-item-body">
+        <div class="upload-item-head">
+          <span class="upload-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+          <span class="upload-badge ${item.status}" data-role="badge">${escapeHtml(item.status === "error" && item.error ? item.error : statusLabels[item.status] || "")}</span>
+          ${removeBtn}
+        </div>
+        <div class="upload-sub"><span>${escapeHtml(uploadFormatSize(item.total))}</span><span class="upload-sub-sep">·</span><span>${escapeHtml(meta.label)}</span></div>
+        <div class="upload-progress-row">
+          <div class="up-progress"><div class="up-progress-bar" data-role="bar" style="width:${pct}%"></div></div>
+          <span class="upload-percent" data-role="percent">${Math.round(pct)}%</span>
+        </div>
+        <div class="up-meta">
+          <span class="up-meta-left" data-role="loaded">${item.status === "waiting" ? escapeHtml(uploadFormatSize(item.total)) : "—"}</span>
+          <span class="up-meta-right" data-role="speed"></span>
+        </div>
+      </div>
+    </div>`;
+}
 
 function renderUploadQueue() {
   const list = $("#upload-list");
   if (!list) return;
-  list.innerHTML = uploadQueue.map((item, i) => {
-    const file = item.file || item;
-    const name = file.name || "unknown";
-    const path = item.path || name;
-    return `
-    <div class="upload-item" data-idx="${i}" style="flex-direction:column;align-items:stretch;gap:6px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span class="name" style="font-weight:600;" title="${escapeHtml(path)}">${escapeHtml(path)}</span>
-        <span class="status loading" style="font-size:.85rem;">${I18N.status_waiting}</span>
-      </div>
-      <div class="up-progress"><div class="up-progress-bar" style="width:0%"></div></div>
-      <div class="up-meta">
-        <span class="up-meta-left">—</span>
-        <span class="up-meta-right">—</span>
-      </div>
-    </div>`;
-  }).join("");
+  list.innerHTML = uploadQueue.map((item, i) => uploadItemHtml(item, i)).join("");
+  updateUploadOverall();
+}
+
+function updateUploadItem(i) {
+  const item = uploadQueue[i];
+  if (!item) return;
+  const el = document.querySelector(`.upload-item[data-idx="${i}"]`);
+  if (!el) return;
+  el.classList.remove("is-waiting", "is-uploading", "is-done", "is-error");
+  el.classList.add(`is-${item.status}`);
+
+  const badge = el.querySelector('[data-role="badge"]');
+  if (badge) {
+    const labels = {
+      waiting: I18N.status_waiting || "waiting…",
+      uploading: I18N.status_uploading || "uploading…",
+      done: I18N.status_done || "done",
+      error: I18N.status_failed || "failed",
+    };
+    badge.textContent = item.status === "error" && item.error ? item.error : labels[item.status] || "";
+    badge.className = `upload-badge ${item.status}`;
+  }
+  const removeBtn = el.querySelector(".upload-remove");
+  if (removeBtn && item.status !== "waiting") removeBtn.remove();
+
+  const pct = Math.max(0, Math.min(100, Number(item.percent) || 0));
+  const bar = el.querySelector('[data-role="bar"]');
+  if (bar) bar.style.width = `${pct}%`;
+  const pctEl = el.querySelector('[data-role="percent"]');
+  if (pctEl) pctEl.textContent = `${Math.round(pct)}%`;
+  const loaded = el.querySelector('[data-role="loaded"]');
+  if (loaded) {
+    if (item.current_human && item.total_human) loaded.textContent = `${item.current_human} / ${item.total_human}`;
+    else if (item.status === "done") loaded.textContent = uploadFormatSize(item.total);
+    else if (item.status === "error") loaded.textContent = item.error || "";
+    else loaded.textContent = "—";
+  }
+  const speed = el.querySelector('[data-role="speed"]');
+  if (speed) speed.textContent = item.status === "uploading" ? (item.speed_human || "—") : "";
+  updateUploadOverall();
+}
+
+function removeUploadItem(i) {
+  if (uploadRunning) return;
+  uploadQueue.splice(i, 1);
+  renderUploadQueue();
   showUploadActions();
 }
 
+function updateUploadOverall() {
+  const box = document.getElementById("upload-overall");
+  if (!box) return;
+  const items = uploadQueue;
+  const totalCount = items.length;
+  if (!uploadRunning || !totalCount) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  const totalBytes = items.reduce((sum, it) => sum + (it.total || 0), 0);
+  const doneBytes = items.reduce((sum, it) => {
+    if (it.status === "done") return sum + (it.total || 0);
+    return sum + (it.total || 0) * ((Number(it.percent) || 0) / 100);
+  }, 0);
+  const pct = totalBytes > 0 ? Math.min(100, doneBytes / totalBytes * 100)
+                             : (items.filter((it) => it.status === "done").length / totalCount * 100);
+  const doneCount = items.filter((it) => it.status === "done").length;
+  const text = document.getElementById("upload-overall-text");
+  if (text) text.textContent = `${I18N.upload_progress || "Uploading"} · ${doneCount}/${totalCount}`;
+  const pctEl = document.getElementById("upload-overall-percent");
+  if (pctEl) pctEl.textContent = `${Math.round(pct)}%`;
+  const bar = document.getElementById("upload-overall-progress");
+  if (bar) bar.style.width = `${pct}%`;
+}
 
-let uploadPaused = false;
+function updatePauseUI() {
+  const btn = document.getElementById("pause-btn");
+  if (!btn) return;
+  const label = btn.querySelector("span");
+  const icon = document.getElementById("pause-icon");
+  if (label) label.textContent = uploadPaused ? (btn.dataset.resume || "Resume") : (btn.dataset.pause || "Pause");
+  if (icon) icon.setAttribute("href", uploadPaused ? "#i-play" : "#i-pause");
+  btn.classList.toggle("paused", uploadPaused);
+}
+
 function togglePause(btn) {
+  if (!uploadRunning) return;
   uploadPaused = !uploadPaused;
-  btn.textContent = uploadPaused ? btn.dataset.resume : btn.dataset.pause;
+  updatePauseUI();
+}
+
+function pollUploadProgress(i) {
+  const item = uploadQueue[i];
+  return new Promise((resolve, reject) => {
+    const timer = setInterval(async () => {
+      try {
+        const r = await fetch(`/api/progress/${item.taskId}`);
+        if (!r.ok) return;
+        const p = await r.json();
+        if (p.status === "error") {
+          clearInterval(timer);
+          reject(new Error(p.error || I18N.status_failed || "failed"));
+          return;
+        }
+        item.percent = Math.max(Number(item.percent) || 0, Number(p.percent) || 0);
+        item.current_human = p.current_human || "";
+        item.total_human = p.total_human || "";
+        item.speed_human = p.speed_human || "";
+        if (p.status === "done") {
+          clearInterval(timer);
+          item.percent = 100;
+          updateUploadItem(i);
+          resolve();
+          return;
+        }
+        updateUploadItem(i);
+      } catch (e) { /* transient poll error — keep trying */ }
+    }, 350);
+  });
 }
 
 async function uploadAll() {
   const enc = $("#encrypt-toggle")?.checked ? "1" : "0";
-  const items = [...document.querySelectorAll(".upload-item")];
+  let success = 0;
+  let failed = 0;
 
   for (let i = 0; i < uploadQueue.length; i++) {
     const item = uploadQueue[i];
-    // pause takes effect between files
-    while (uploadPaused) await new Promise(r => setTimeout(r, 300));
-    const file = item.file || item;
-    const relPath = item.path || file.name || "unnamed";
+    if (item.status === "done") continue;
+    if (item.status === "error") item.status = "waiting";
+    item.error = "";
+    while (uploadPaused) await new Promise((r) => setTimeout(r, 250));
 
-    // Safety check: must be a File or Blob
+    const file = item.file;
     if (!(file instanceof File) && !(file instanceof Blob)) {
-      console.error("[zzoDrive] Skipping invalid upload item:", item);
-      const el = items[i];
-      const status = el?.querySelector(".status");
-      if (status) { status.textContent = "invalid file"; status.className = "status err"; }
+      item.status = "error";
+      item.error = "invalid file";
+      failed++;
+      updateUploadItem(i);
+      showUploadActions();
       continue;
     }
 
-    const el = items[i];
-    const status = el?.querySelector(".status");
-    if (status) status.textContent = I18N.status_uploading;
+    item.status = "uploading";
+    item.percent = 0;
+    item.current_human = "";
+    item.total_human = "";
+    item.speed_human = "";
+    updateUploadItem(i);
+    showUploadActions();
 
     const fd = new FormData();
     fd.append("file", file, file.name || "unnamed");
     fd.append("encrypt", enc);
-    fd.append("path", relPath);
+    fd.append("path", item.path || file.name || "unnamed");
     fd.append("folder", currentFolder || "");
 
     try {
       const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.error || "failed");
-
-      const taskId = data.task_id;
-      const progressBar = el.querySelector(".up-progress-bar");
-      const metaLeft = el.querySelector(".up-meta-left");
-      const metaRight = el.querySelector(".up-meta-right");
-
-      await new Promise((resolve, reject) => {
-        const timer = setInterval(async () => {
-          try {
-            const r = await fetch(`/api/progress/${taskId}`);
-            if (!r.ok) return;
-            const p = await r.json();
-            if (progressBar) progressBar.style.width = (p.percent || 0).toFixed(1) + "%";
-            if (metaLeft) metaLeft.textContent = `${p.current_human || "—"} / ${p.total_human || "—"}`;
-            if (metaRight) metaRight.textContent = p.speed_human || "—";
-            if (p.status === "done" || p.status === "error") {
-              clearInterval(timer);
-              if (status) {
-                if (p.status === "done") {
-                  status.textContent = "" + I18N.status_done;
-                  status.className = "status ok";
-                } else {
-                  status.textContent = "" + (p.error || I18N.status_failed);
-                  status.className = "status err";
-                }
-              }
-              if (p.status === "error") reject(new Error(p.error));
-              else resolve();
-            }
-          } catch (e) { /* ignore */ }
-        }, 400);
-      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+      item.taskId = data.task_id;
+      await pollUploadProgress(i);
+      item.status = "done";
+      item.percent = 100;
+      success++;
+      updateUploadItem(i);
+      showUploadActions();
     } catch (e) {
-      if (status) { status.textContent = "" + e.message; status.className = "status err"; }
+      item.status = "error";
+      item.error = e && e.message ? e.message : String(e);
+      failed++;
+      updateUploadItem(i);
+      showUploadActions();
     }
   }
-
-  uploadQueue = [];
-  showUploadActions();
-  toast(I18N.toast_upload_done, "success");
-  loadFiles($("#search")?.value || "");
+  return { success, failed, total: success + failed };
 }
 
+function updateQueueMeta() {
+  const meta = document.getElementById("upload-queue-meta");
+  if (!meta) return;
+  const total = uploadQueue.length;
+  const bytes = uploadQueue.reduce((sum, it) => sum + (it.total || 0), 0);
+  const fileWord = I18N.queue_files || "files";
+  meta.textContent = total ? ` · ${total} ${fileWord} · ${uploadFormatSize(bytes)}` : "";
+}
 
 // ============ Upload queue actions ============
 function showUploadActions() {
+  const section = document.getElementById("upload-queue-section");
   const actions = document.getElementById("upload-actions");
-  const summary = document.getElementById("upload-status-summary");
   const count = document.getElementById("upload-queue-count");
-  if (actions) actions.style.display = uploadQueue.length ? "flex" : "none";
-  if (summary) summary.style.display = "none";
-  if (count) count.textContent = uploadQueue.length;
+  const confirmBtn = document.getElementById("upload-confirm-btn");
+  const clearBtn = document.getElementById("upload-clear-btn");
+  const pauseBtn = document.getElementById("pause-btn");
+
+  const total = uploadQueue.length;
+  const waiting = uploadQueue.filter((it) => it.status === "waiting").length;
+  if (section) section.hidden = total === 0;
+  if (actions) actions.style.display = (total > 0 && (waiting > 0 || uploadRunning)) ? "flex" : "none";
+  if (count) count.textContent = String(waiting);
+  if (confirmBtn) confirmBtn.disabled = uploadRunning || waiting === 0;
+  if (clearBtn) clearBtn.disabled = uploadRunning;
+  if (pauseBtn) pauseBtn.style.display = uploadRunning ? "inline-flex" : "none";
+  updateQueueMeta();
+  updateUploadOverall();
 }
 
-
 function clearUploadQueue() {
+  if (uploadRunning) {
+    toast(I18N.upload_progress || "Upload in progress", "info");
+    return;
+  }
   if (!uploadQueue.length) return;
   if (!confirm(I18N.confirm_clear_queue || "Clear all files from the queue?")) return;
   uploadQueue = [];
+  uploadPaused = false;
   renderUploadQueue();
   showUploadActions();
   const summary = document.getElementById("upload-status-summary");
-  if (summary) {
-    summary.textContent = I18N.queue_cleared || "Queue cleared";
-    summary.className = "upload-status-summary info";
-    summary.style.display = "block";
-  }
+  if (summary) { summary.style.display = "none"; summary.innerHTML = ""; }
+  toast(I18N.queue_cleared || "Queue cleared", "success");
 }
 
-
 async function startUpload() {
-  if (!uploadQueue.length) {
+  if (uploadRunning) return;
+  if (!uploadQueue.some((it) => it.status === "waiting")) {
     toast(I18N.no_files_to_upload || "No files to upload", "error");
     return;
   }
 
-  const confirmBtn = document.getElementById("upload-confirm-btn");
-  const clearBtn = document.querySelector("#upload-actions .btn-ghost");
   const summary = document.getElementById("upload-status-summary");
+  if (summary) { summary.style.display = "none"; summary.innerHTML = ""; }
 
-  if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.style.opacity = "0.6"; }
-  if (clearBtn) { clearBtn.disabled = true; clearBtn.style.opacity = "0.6"; }
+  uploadPaused = false;
+  uploadRunning = true;
+  updatePauseUI();
+  showUploadActions();
 
-  // trigger actual upload
-  await uploadAll();
+  const result = await uploadAll();
+  uploadRunning = false;
+  showUploadActions();
 
-  if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.style.opacity = "1"; }
-  if (clearBtn) { clearBtn.disabled = false; clearBtn.style.opacity = "1"; }
-
-  // summary
   if (summary) {
-    summary.textContent = `${I18N.toast_upload_done || "Upload complete"}`;
-    summary.className = "upload-status-summary success";
-    summary.style.display = "block";
+    if (result.failed === 0) {
+      summary.innerHTML = `<svg class="icon"><use href="#i-check"/></svg><span>${escapeHtml(I18N.upload_all_done || I18N.toast_upload_done || "Upload complete")}</span>`;
+      summary.className = "upload-status-summary success";
+    } else {
+      summary.innerHTML = `<svg class="icon"><use href="#i-info"/></svg><span>${escapeHtml(I18N.upload_partial || "Finished with some errors")} (${result.success}/${result.total})</span>`;
+      summary.className = "upload-status-summary error";
+    }
+    summary.style.display = "flex";
   }
 
-  showUploadActions();
+  if (result.success > 0) {
+    toast(I18N.toast_upload_done || "Upload complete", result.failed ? "error" : "success");
+    loadFiles($("#search")?.value || "");
+  }
 }
-
-
 
 
 // ============================================================
@@ -839,14 +1079,49 @@ function sortBy(field) {
 
 
 // ============ Preview ============
+const TEXT_PREVIEW_RE = /\.(txt|text|log|md|markdown|rst|csv|tsv|json|xml|ya?ml|toml|ini|cfg|conf|py|m?js|cjs|tsx?|jsx|css|scss|less|html?|vue|svelte|sh|bash|zsh|fish|ps1|bat|c|h|cc|cpp|hpp|java|kt|go|rs|rb|php|sql|lua|swift|dart|r)$/i;
+function isTextPreview(name) {
+  const base = (name || "").toLowerCase().split("/").pop();
+  return TEXT_PREVIEW_RE.test(base) || ["makefile", "dockerfile", "readme", "license", "changelog"].includes(base);
+}
 function canPreview(name) {
   const n = (name || "").toLowerCase();
   return (
     n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png") ||
     n.endsWith(".gif") || n.endsWith(".webp") || n.endsWith(".bmp") || n.endsWith(".mp4") || n.endsWith(".webm") ||
     n.endsWith(".mp3") || n.endsWith(".ogg") || n.endsWith(".wav") ||
-    n.endsWith(".pdf")
+    n.endsWith(".pdf") || isTextPreview(n)
   );
+}
+function mdEscape(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function renderMarkdown(text) {
+  const blocks = [];
+  let s = mdEscape(text || "");
+  s = s.replace(/```([\w+-]*)\n([\s\S]*?)```/g, (m, lang, code) => {
+    blocks.push(`<pre><code>${code}</code></pre>`);
+    return `\u0000${blocks.length - 1}\u0000`;
+  });
+  s = s.replace(/^###### (.*)$/gm, "<h6>$1</h6>")
+       .replace(/^##### (.*)$/gm, "<h5>$1</h5>")
+       .replace(/^#### (.*)$/gm, "<h4>$1</h4>")
+       .replace(/^### (.*)$/gm, "<h3>$1</h3>")
+       .replace(/^## (.*)$/gm, "<h2>$1</h2>")
+       .replace(/^# (.*)$/gm, "<h1>$1</h1>")
+       .replace(/^&gt; (.*)$/gm, "<blockquote>$1</blockquote>")
+       .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+       .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+       .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
+       .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  s = s.split(/\n{2,}/).map(part => {
+    const trimmed = part.trim();
+    if (!trimmed) return "";
+    if (/^<(h[1-6]|pre|blockquote)/.test(trimmed) || /^\u0000\d+\u0000$/.test(trimmed)) return trimmed.replace(/\n/g, "<br>");
+    return `<p>${trimmed.replace(/\n/g, "<br>")}</p>`;
+  }).join("\n");
+  s = s.replace(/\u0000(\d+)\u0000/g, (m, i) => blocks[+i] || "");
+  return s;
 }
 
 function showPreview(msgId, name) {
@@ -862,6 +1137,7 @@ function showPreview(msgId, name) {
   const isAudio = /\.(mp3|m4a|ogg|wav|opus)$/.test(n);
   const isImage = /\.(jpg|jpeg|png|gif|webp|bmp)$/.test(n);
   const isPdf = /\.pdf$/.test(n);
+  const isText = isTextPreview(n);
 
   content.innerHTML = `
     <div style="text-align:center;padding:40px 20px;">
@@ -876,6 +1152,27 @@ function showPreview(msgId, name) {
   let html = "";
   const streamUrl = `/api/stream/${msgId}`;
   const previewUrl = `/api/preview/${msgId}`;
+
+  if (isText) {
+    setTimeout(() => {
+      fetch(`/api/preview/text/${msgId}`)
+        .then(r => r.json().then(data => ({ ok: r.ok, data })))
+        .then(({ ok, data }) => {
+          if (!ok || data.error) {
+            content.innerHTML = `<div style="padding:30px;color:var(--mu);">${escapeHtml(data.error || I18N.preview_failed || "Preview failed")}</div>`;
+            return;
+          }
+          const body = data.kind === "markdown"
+            ? `<div class="md-preview">${renderMarkdown(data.text)}</div>`
+            : `<pre class="text-preview">${escapeHtml(data.text)}</pre>`;
+          content.innerHTML = body + (data.truncated ? `<div class="preview-truncated">${escapeHtml(I18N.text_truncated || "Preview truncated")}</div>` : "");
+        })
+        .catch(e => {
+          content.innerHTML = `<div style="padding:30px;color:var(--mu);">${escapeHtml(e.message)}</div>`;
+        });
+    }, 50);
+    return;
+  }
 
   if (isVideo) {
     html = `<video src="${streamUrl}" controls autoplay preload="metadata"
@@ -1076,6 +1373,7 @@ function closeSettings() {
 
 async function loadSettings() {
   loadLanStatus();
+  loadBackups();
   try {
     const res = await fetch("/api/settings");
     const data = await res.json();
@@ -1104,6 +1402,13 @@ async function loadSettings() {
         ? "Custom API credentials"
         : "Using default Telegram Desktop key (2040)";
     }
+    const encNames = document.getElementById("encrypt-names-toggle");
+    if (encNames) encNames.checked = data.encrypt_names !== false;
+    const kc = document.getElementById("keychain-status");
+    if (kc) kc.textContent = data.keychain ? (I18N.keychain_on || "") : (I18N.keychain_off || "");
+    loadTrash();
+    loadShares();
+    loadSyncStatus();
   } catch (e) {
     console.warn("[zzoDrive] loadSettings failed:", e);
   }
@@ -1201,11 +1506,102 @@ async function clearPassword() {
 async function resetIndex() {
   if (!confirm(I18N.confirm_reset || "Reset local index? Files on Telegram will NOT be deleted.")) return;
   try {
-    const res = await fetch("/api/reset", { method: "POST" });
+    const res = await fetch("/api/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
     const data = await res.json();
     if (!res.ok || data.error) throw new Error(data.error || "failed");
     toast(I18N.toast_index_reset || "Index reset", "success");
     loadFiles();
+    loadBackups();
+  } catch (e) {
+    toast("Error: " + e.message, "error");
+  }
+}
+
+
+// ---------- Backup & restore ----------
+
+function fmtBackupSize(n) {
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+  return (n / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+async function loadBackups() {
+  const box = document.getElementById("backup-list");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/backups");
+    const data = await res.json();
+    const items = data.backups || [];
+    if (!items.length) {
+      box.textContent = I18N.backup_none || "No backups yet";
+      return;
+    }
+    box.replaceChildren();
+    box.dir = "ltr";
+    items.slice(0, 8).forEach(function (b) {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid rgba(127,127,127,.15);";
+      const name = document.createElement("span");
+      name.textContent = b.name;
+      name.style.cssText = "overflow-wrap:anywhere;";
+      const meta = document.createElement("span");
+      meta.textContent = fmtBackupSize(b.size || 0);
+      meta.style.whiteSpace = "nowrap";
+      row.append(name, meta);
+      box.append(row);
+    });
+  } catch (e) {
+    console.warn("[zzoDrive] loadBackups failed:", e);
+  }
+}
+
+async function createBackup() {
+  try {
+    const res = await fetch("/api/backups", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "failed");
+    toast(I18N.backup_created || "Backup created", "success");
+    loadBackups();
+  } catch (e) {
+    toast("Error: " + e.message, "error");
+  }
+}
+
+function exportIndex() {
+  window.location.href = "/api/index/export";
+}
+
+async function importIndex(mode) {
+  const input = document.getElementById("import-file");
+  const file = input && input.files && input.files[0];
+  if (!file) {
+    toast(I18N.backup_pick_file || "Choose a JSON file first", "error");
+    return;
+  }
+  if (mode === "replace" && !confirm(I18N.backup_import_confirm || "Replace the current index with this file?")) return;
+  try {
+    let parsed;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch (e) {
+      throw new Error(I18N.backup_import_failed || "Import failed");
+    }
+    const res = await fetch("/api/index/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: mode, data: parsed }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "failed");
+    toast((I18N.backup_imported || "Imported") + ": " + data.imported, "success");
+    if (input) input.value = "";
+    loadFiles();
+    loadBackups();
   } catch (e) {
     toast("Error: " + e.message, "error");
   }
@@ -1290,9 +1686,12 @@ async function clearProxy() {
 
 // ---------- generic close-on-backdrop ----------
 document.addEventListener("click", (e) => {
-  if (e.target.classList?.contains("modal")) {
-    e.target.classList.remove("open");
+  if (!e.target.classList?.contains("modal")) return;
+  if (e.target.id === "upload-modal") {
+    closeUpload();
+    return;
   }
+  e.target.classList.remove("open");
 });
 
 
@@ -1678,3 +2077,335 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function (
   try { t = localStorage.getItem("zzodrive_theme") || "auto"; } catch (e) {}
   if (t === "auto") applyTheme("auto");
 });
+
+
+// ============================================================
+// Trash, shares, versions, local sync, maintenance (new)
+// ============================================================
+function showTrash() {
+  showSettings();
+  settingsTab("trash");
+  loadTrash();
+}
+
+async function loadTrash() {
+  const box = document.getElementById("trash-list");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/trash");
+    const data = await res.json();
+    const note = document.getElementById("trash-retention-note");
+    if (note) note.textContent = (window.LANG === "fa" ? "نگهداری " : "Retention: ") + (data.retention_days || 30) + (window.LANG === "fa" ? " روز" : " days");
+    if (!data.files || !data.files.length) {
+      box.innerHTML = `<div class="muted">${escapeHtml(I18N.trash_empty || "Trash is empty")}</div>`;
+      return;
+    }
+    box.innerHTML = data.files.map(f => `
+      <div class="simple-row">
+        <div class="simple-main">
+          <strong>${escapeHtml(f.name)}</strong>
+          <span class="muted">${escapeHtml(f.remote_path || "")} · ${escapeHtml(f.size_human || "")} · ${escapeHtml(String(f.days_left))} ${escapeHtml(I18N.trash_days_left || "days left")}</span>
+        </div>
+        <div class="simple-actions">
+          <button type="button" class="btn btn-ghost" onclick="restoreTrash(${Number(f.msg_id)})">${escapeHtml(I18N.trash_restore || "Restore")}</button>
+          <button type="button" class="btn btn-danger" onclick="purgeTrash(${Number(f.msg_id)})">${escapeHtml(I18N.trash_delete_forever || "Delete forever")}</button>
+        </div>
+      </div>`).join("");
+  } catch (e) {
+    box.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`;
+  }
+}
+
+async function restoreTrash(id) {
+  try {
+    const res = await fetch(`/api/trash/restore/${id}`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || "Restore failed", "error"); return; }
+    toast(I18N.trash_restored || "Restored", "success");
+    loadTrash();
+    loadFiles($("#search")?.value || "");
+  } catch (e) { toast(e.message, "error"); }
+}
+
+async function purgeTrash(id) {
+  if (!confirm(I18N.trash_delete_forever || "Delete forever?")) return;
+  try {
+    const res = await fetch(`/api/trash/${id}`, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || "Delete failed", "error"); return; }
+    toast(I18N.trash_purged || "Deleted forever", "success");
+    loadTrash();
+  } catch (e) { toast(e.message, "error"); }
+}
+
+async function emptyTrash() {
+  if (!confirm(I18N.trash_empty_confirm || "Empty Trash?")) return;
+  try {
+    const res = await fetch("/api/trash/empty", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || "Failed", "error"); return; }
+    toast(I18N.trash_purged || "Trash emptied", "success");
+    loadTrash();
+  } catch (e) { toast(e.message, "error"); }
+}
+
+// ---------- Shares ----------
+async function loadShares() {
+  const box = document.getElementById("shares-list");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/shares");
+    const data = await res.json();
+    if (!data.shares || !data.shares.length) {
+      box.innerHTML = `<div class="muted">${window.LANG === "fa" ? "هنوز پیوند اشتراکی ساخته نشده." : "No share links yet."}</div>`;
+      return;
+    }
+    box.innerHTML = data.shares.map(s => {
+      const status = s.expired ? (window.LANG === "fa" ? "منقضی" : "expired")
+        : s.exhausted ? (window.LANG === "fa" ? "سقف دانلود" : "limit reached")
+        : (window.LANG === "fa" ? "فعال" : "active");
+      const dl = s.max_downloads ? `${s.downloads}/${s.max_downloads}` : `${s.downloads}`;
+      return `<div class="simple-row">
+        <div class="simple-main" style="flex:1;">
+          <strong>${escapeHtml(s.name || ("#" + s.msg_id))}</strong>
+          <span class="muted">${escapeHtml(status)} · ${escapeHtml(dl)} · ${s.has_code ? (window.LANG === "fa" ? "کددار" : "code") : ""} ${s.expires_at ? " · " + new Date(s.expires_at * 1000).toLocaleString() : ""}</span>
+          <input class="share-link" readonly value="${escapeHtml(s.url)}" onclick="this.select()">
+        </div>
+        <div class="simple-actions">
+          <button type="button" class="btn btn-ghost" onclick="copyShareUrl(${JSON.stringify(s.url).replace(/"/g, "&quot;")})">${window.LANG === "fa" ? "کپی" : "Copy"}</button>
+          <button type="button" class="btn btn-danger" onclick="deleteShare(${JSON.stringify(s.token).replace(/"/g, "&quot;")})">${window.LANG === "fa" ? "حذف" : "Delete"}</button>
+        </div>
+      </div>`;
+    }).join("");
+  } catch (e) { box.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`; }
+}
+
+let shareMsgId = null;
+function showShareDialog(msgId, name) {
+  shareMsgId = msgId;
+  const modal = document.getElementById("share-modal");
+  if (!modal) return;
+  document.getElementById("share-file-name").textContent = name || "";
+  document.getElementById("share-expires").value = "";
+  document.getElementById("share-code").value = "";
+  document.getElementById("share-max-downloads").value = "";
+  const result = document.getElementById("share-result");
+  result.style.display = "none";
+  result.innerHTML = "";
+  modal.classList.add("open");
+}
+function closeShareDialog() {
+  document.getElementById("share-modal")?.classList.remove("open");
+}
+async function createShareLink() {
+  if (!shareMsgId) return;
+  const payload = {
+    msg_id: shareMsgId,
+    expires_days: document.getElementById("share-expires").value || null,
+    code: document.getElementById("share-code").value || null,
+    max_downloads: document.getElementById("share-max-downloads").value || null,
+  };
+  try {
+    const res = await fetch("/api/shares", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || "Failed", "error"); return; }
+    toast(I18N.share_created || "Share link created", "success");
+    const result = document.getElementById("share-result");
+    result.style.display = "flex";
+    result.innerHTML = `<input class="share-link" readonly value="${escapeHtml(data.share.url)}" onclick="this.select()">
+      <button type="button" class="btn btn-primary" onclick="copyShareUrl(${JSON.stringify(data.share.url).replace(/"/g, "&quot;")})">${window.LANG === "fa" ? "کپی پیوند" : "Copy link"}</button>`;
+    loadShares();
+  } catch (e) { toast(e.message, "error"); }
+}
+async function copyShareUrl(url) {
+  try {
+    await navigator.clipboard.writeText(url);
+    toast(I18N.share_copied || "Link copied", "success");
+  } catch (e) {
+    window.prompt("Copy link:", url);
+  }
+}
+async function deleteShare(token) {
+  if (!confirm(I18N.share_confirm_delete || "Remove share link?")) return;
+  try {
+    const res = await fetch(`/api/shares/${encodeURIComponent(token)}`, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || "Failed", "error"); return; }
+    toast(I18N.share_deleted || "Share link removed", "success");
+    loadShares();
+  } catch (e) { toast(e.message, "error"); }
+}
+
+// ---------- Versions ----------
+let versionsMsgId = null;
+function showVersions(msgId, name) {
+  versionsMsgId = msgId;
+  const modal = document.getElementById("versions-modal");
+  if (!modal) return;
+  document.getElementById("versions-title").textContent = name || "";
+  const box = document.getElementById("versions-list");
+  box.innerHTML = `<div class="muted">${escapeHtml(I18N.loading_short || "Loading...")}</div>`;
+  modal.classList.add("open");
+  loadVersions(msgId);
+}
+function closeVersions() {
+  document.getElementById("versions-modal")?.classList.remove("open");
+}
+async function loadVersions(msgId) {
+  const box = document.getElementById("versions-list");
+  if (!box) return;
+  try {
+    const res = await fetch(`/api/versions/${msgId}`);
+    const data = await res.json();
+    if (!res.ok) { box.innerHTML = `<div class="muted">${escapeHtml(data.error || "Error")}</div>`; return; }
+    const rows = [];
+    const cur = data.current;
+    rows.push(`<div class="simple-row">
+      <div class="simple-main"><strong>${escapeHtml(cur.name)} <span class="muted">(${escapeHtml(I18N.versions_current || "current")})</span></strong>
+      <span class="muted">${escapeHtml(cur.size_human || "")} · ${new Date((cur.uploaded_at || 0) * 1000).toLocaleString()}</span></div>
+      <div class="simple-actions"><a class="btn btn-ghost" href="/api/download/${Number(cur.msg_id)}">${window.LANG === "fa" ? "دانلود" : "Download"}</a></div>
+    </div>`);
+    if (!data.versions || !data.versions.length) {
+      rows.push(`<div class="muted">${escapeHtml(I18N.versions_empty || "No older versions yet")}</div>`);
+    } else {
+      for (const v of data.versions) {
+        rows.push(`<div class="simple-row">
+          <div class="simple-main"><strong>${escapeHtml(v.name)}</strong>
+          <span class="muted">${escapeHtml(v.size_human || "")} · ${new Date((v.uploaded_at || 0) * 1000).toLocaleString()}${v.replaced_at ? " · " + new Date(v.replaced_at * 1000).toLocaleString() : ""}</span></div>
+          <div class="simple-actions">
+            <a class="btn btn-ghost" href="/api/versions/download/${Number(v.version_id)}">${window.LANG === "fa" ? "دانلود" : "Download"}</a>
+            <button type="button" class="btn btn-ghost" onclick="restoreVersion(${Number(v.version_id)})">${escapeHtml(I18N.versions_restore || "Restore")}</button>
+            <button type="button" class="btn btn-danger" onclick="deleteVersion(${Number(v.version_id)})">${escapeHtml(I18N.versions_delete || "Delete")}</button>
+          </div>
+        </div>`);
+      }
+    }
+    box.innerHTML = rows.join("");
+  } catch (e) { box.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`; }
+}
+async function restoreVersion(vid) {
+  if (!confirm(I18N.versions_confirm_restore || "Restore this version?")) return;
+  try {
+    const res = await fetch(`/api/versions/restore/${vid}`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || "Failed", "error"); return; }
+    toast(I18N.versions_restored || "Version restored", "success");
+    if (versionsMsgId) loadVersions(versionsMsgId);
+    loadFiles($("#search")?.value || "");
+  } catch (e) { toast(e.message, "error"); }
+}
+async function deleteVersion(vid) {
+  if (!confirm(I18N.versions_confirm_delete || "Delete this version?")) return;
+  try {
+    const res = await fetch(`/api/versions/${vid}`, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || "Failed", "error"); return; }
+    toast(I18N.versions_deleted || "Version deleted", "success");
+    if (versionsMsgId) loadVersions(versionsMsgId);
+  } catch (e) { toast(e.message, "error"); }
+}
+
+// ---------- Encryption names / Keychain ----------
+async function saveEncryptNames(enabled) {
+  try {
+    const res = await fetch("/api/settings", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ encrypt_names: !!enabled }),
+    });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || "Failed", "error"); return; }
+    toast(I18N.encrypt_names_saved || "Saved", "success");
+  } catch (e) { toast(e.message, "error"); }
+}
+
+// ---------- Local folder sync ----------
+async function loadSyncStatus() {
+  try {
+    const res = await fetch("/api/sync/status");
+    const data = await res.json();
+    const folder = document.getElementById("sync-folder-input");
+    const remote = document.getElementById("sync-remote-input");
+    if (folder && !folder.value) folder.value = data.folder || "";
+    if (remote && !remote.value) remote.value = data.remote_prefix || "";
+  } catch (e) { /* ignore */ }
+}
+async function saveSyncSettings() {
+  const folder = document.getElementById("sync-folder-input")?.value || "";
+  const remote_prefix = document.getElementById("sync-remote-input")?.value || "";
+  try {
+    const res = await fetch("/api/sync/settings", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ folder, remote_prefix }),
+    });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || "Failed", "error"); return; }
+    toast(I18N.sync_saved || "Saved", "success");
+    await loadSyncStatus();
+    return true;
+  } catch (e) { toast(e.message, "error"); return false; }
+}
+function renderSyncReport(r) {
+  const box = document.getElementById("sync-report");
+  if (!box) return;
+  box.style.display = "block";
+  const plan = (r.plan || []).slice(0, 80).map(p => {
+    let extra = p.reason ? ` — ${escapeHtml(p.reason)}` : "";
+    return `<li><b>${escapeHtml(p.action)}</b>: ${escapeHtml(p.path)}${extra}</li>`;
+  }).join("");
+  const conflicts = (r.conflicts || []).map(c => `<li>${escapeHtml(c.path)} — ${escapeHtml(c.reason || "")}</li>`).join("");
+  const errors = (r.errors || []).map(e => `<li>${escapeHtml(e.path)} — ${escapeHtml(e.error || "")}</li>`).join("");
+  box.innerHTML = `<div><b>${r.dry_run ? (window.LANG === "fa" ? "پیش‌نمایش" : "Preview") : (window.LANG === "fa" ? "نتیجهٔ همگام‌سازی" : "Sync result")}</b></div>
+    <div>${window.LANG === "fa" ? "آپلود" : "uploaded"}: ${r.uploaded || 0} · ${window.LANG === "fa" ? "دانلود" : "downloaded"}: ${r.downloaded || 0} · ${window.LANG === "fa" ? "بدون تغییر" : "unchanged"}: ${r.unchanged || 0} · ${window.LANG === "fa" ? "تداخل" : "conflicts"}: ${(r.conflicts || []).length} · ${window.LANG === "fa" ? "خطا" : "errors"}: ${(r.errors || []).length}</div>
+    ${plan ? `<ul class="report-list">${plan}</ul>` : ""}
+    ${conflicts ? `<div style="margin-top:8px;"><b>${window.LANG === "fa" ? "تداخل‌ها" : "Conflicts"}</b><ul class="report-list">${conflicts}</ul></div>` : ""}
+    ${errors ? `<div style="margin-top:8px;"><b>${window.LANG === "fa" ? "خطاها" : "Errors"}</b><ul class="report-list">${errors}</ul></div>` : ""}`;
+}
+async function runSync(dryRun) {
+  const folder = document.getElementById("sync-folder-input")?.value || "";
+  const remote = document.getElementById("sync-remote-input")?.value || "";
+  const saved = await saveSyncSettings();
+  if (!saved) return;
+  if (!folder) { toast(window.LANG === "fa" ? "اول پوشه محلی را وارد کنید" : "Enter a local folder first", "error"); return; }
+  const box = document.getElementById("sync-report");
+  if (box) { box.style.display = "block"; box.textContent = I18N.sync_running || "Syncing…"; }
+  try {
+    const res = await fetch("/api/sync/run", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dry_run: !!dryRun, mirror_deletes: !!document.getElementById("sync-mirror-deletes")?.checked }),
+    });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || "Sync failed", "error"); if (box) box.textContent = data.error || ""; return; }
+    renderSyncReport(data);
+    if (!dryRun) { toast(I18N.sync_done || "Sync finished", "success"); loadFiles($("#search")?.value || ""); }
+  } catch (e) { toast(e.message, "error"); if (box) box.textContent = e.message; }
+}
+
+// ---------- Maintenance ----------
+async function runMaintenance(apply, repair) {
+  if (repair && !confirm(window.LANG === "fa" ? "تعمیر کامل ایندکس انجام شود؟ ردیف‌های بدون پیام حذف می‌شوند." : "Run full repair? Index rows without channel messages will be removed.")) return;
+  if (apply && !repair && !confirm(window.LANG === "fa" ? "فایل‌های جاافتاده از کانال به ایندکس اضافه شوند؟" : "Add missing channel files to the index?")) return;
+  const box = document.getElementById("maintenance-report");
+  if (box) { box.style.display = "block"; box.textContent = I18N.maintenance_running || "Scanning channel…"; }
+  try {
+    const res = await fetch("/api/maintenance/scan", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apply: !!apply, repair: !!repair }),
+    });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || I18N.maintenance_error || "Failed", "error"); if (box) box.textContent = data.error || ""; return; }
+    const fa = window.LANG === "fa";
+    const missing = (data.missing_sample || []).map(m => `<li>${escapeHtml(m.remote_path || m.name)}</li>`).join("");
+    const orphans = (data.orphans_sample || []).map(o => `<li>${escapeHtml(o.remote_path || o.name)} (#${o.msg_id})</li>`).join("");
+    box.innerHTML = `<div><b>${fa ? "گزارش اسکن" : "Scan report"}</b></div>
+      <div>${fa ? "فایل‌های اسکن‌شده" : "Scanned files"}: ${data.scanned_files} · ${fa ? "ایندکس" : "Index"}: ${data.index_count}</div>
+      <div>${fa ? "جاافتاده" : "Missing"}: ${data.missing_count} · ${fa ? "بی‌پیام" : "Orphans"}: ${data.orphan_count} · ${fa ? "چانک ناقص" : "Broken chunks"}: ${data.broken_count} · ${fa ? "تکراری" : "Duplicates"}: ${data.duplicate_count}</div>
+      ${data.applied ? `<div>${fa ? "اعمال شد" : "Applied"}: +${data.added} / -${data.removed}</div>` : ""}
+      ${missing ? `<div style="margin-top:6px;"><b>${fa ? "نمونهٔ جاافتاده‌ها" : "Missing sample"}</b><ul class="report-list">${missing}</ul></div>` : ""}
+      ${orphans ? `<div style="margin-top:6px;"><b>${fa ? "نمونهٔ بی‌پیام‌ها" : "Orphan sample"}</b><ul class="report-list">${orphans}</ul></div>` : ""}`;
+    toast(I18N.maintenance_done || "Done", "success");
+    if (data.applied) loadFiles($("#search")?.value || "");
+  } catch (e) { toast(e.message, "error"); if (box) box.textContent = e.message; }
+}

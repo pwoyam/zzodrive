@@ -115,6 +115,8 @@ renderFiles = function (files, folderItems) {
     const download = () => downloadFile(f.id);
     const open = () => (canPreview(f.name) && !f.encrypted ? showPreview(f.id, f.name) : download());
     const menu = [[tr("Open", "باز کردن"), open], [tr("Download", "دانلود"), download],
+      [tr("Versions", "نسخه‌ها"), () => showVersions(f.id, f.name)],
+      [tr("Share…", "اشتراک‌گذاری…"), () => showShareDialog(f.id, f.name)],
       [tr("Select", "انتخاب"), () => pick(f.id)],
       [tr("Move to…", "انتقال به…"), () => { if (!selectedFiles.has(f.id)) { selectedFiles.clear(); selectedFiles.add(f.id); paintSelection(); } bulkMove(); }],
       [tr("Delete", "حذف"), () => deleteFile(f.id)]];

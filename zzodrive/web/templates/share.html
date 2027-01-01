@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="{{ 'fa' if request.cookies.get('lang') == 'fa' else 'en' }}" dir="{{ 'rtl' if request.cookies.get('lang') == 'fa' else 'ltr' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zzoDrive — {{ 'اشتراک‌گذاری فایل' if request.cookies.get('lang') == 'fa' else 'Shared file' }}</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+         font-family:-apple-system,BlinkMacSystemFont,"Vazirmatn",sans-serif; background:#eef2f8; color:#1d1d1f; }
+  @media (prefers-color-scheme: dark) { body { background:#12141a; color:#f2f2f7; } .card { background:#1e2129 !important; } }
+  .card { background:#fff; width:min(440px, 92vw); padding:28px; border-radius:18px;
+          box-shadow:0 20px 60px rgba(0,0,0,.18); text-align:center; }
+  .logo { font-weight:800; font-size:1.2rem; color:#0a6fe0; margin-bottom:18px; }
+  .file { font-weight:700; word-break:break-word; margin:10px 0 4px; }
+  .meta { color:#8a8a8e; font-size:.85rem; margin-bottom:18px; }
+  .btn { display:inline-block; width:100%; box-sizing:border-box; padding:12px 18px; border:none; border-radius:10px;
+         background:#0a6fe0; color:#fff; font-size:1rem; font-weight:600; text-decoration:none; cursor:pointer; }
+  .btn:hover { background:#095fc0; }
+  input[type=password], input[type=text] { width:100%; box-sizing:border-box; padding:11px 12px; border-radius:10px;
+         border:1px solid #c9ced8; font:inherit; margin:10px 0; background:transparent; color:inherit; }
+  .err { color:#c92a2a; font-size:.9rem; margin-top:10px; }
+  .hint { color:#8a8a8e; font-size:.8rem; margin-top:12px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">zzoDrive</div>
+  {% set fa = request.cookies.get('lang') == 'fa' %}
+  {% if error %}
+    <div class="file">{{ 'پیوند نامعتبر است' if fa else 'This link is not available' }}</div>
+    <div class="err">
+      {% if error == 'expired' %}{{ 'مهلت این پیوند تمام شده است.' if fa else 'This share link has expired.' }}
+      {% elif error == 'exhausted' %}{{ 'سقف تعداد دانلود این پیوند پر شده است.' if fa else 'This share link reached its download limit.' }}
+      {% else %}{{ 'فایل یا پیوند پیدا نشد.' if fa else 'Share link or file not found.' }}{% endif %}
+    </div>
+  {% else %}
+    <div class="file">{{ entry.name }}</div>
+    <div class="meta">{{ size_human }} · {{ 'به اشتراک گذاشته‌شده با zzoDrive' if fa else 'Shared via zzoDrive' }}</div>
+    {% if unlocked %}
+      <a class="btn" href="{{ url_for('public_share_download', token=share.token) }}">{{ 'دانلود فایل' if fa else 'Download file' }}</a>
+      {% if share.max_downloads %}
+        <div class="hint">{{ 'دانلودها: ' if fa else 'Downloads: ' }}{{ share.downloads }} / {{ share.max_downloads }}</div>
+      {% endif %}
+    {% else %}
+      <form method="post">
+        <input type="password" name="code" placeholder="{{ 'کد دسترسی' if fa else 'Access code' }}" autofocus required>
+        <button class="btn" type="submit">{{ 'باز کردن' if fa else 'Unlock' }}</button>
+      </form>
+      {% if code_error %}<div class="err">{{ 'کد دسترسی درست نیست.' if fa else 'Incorrect access code.' }}</div>{% endif %}
+    {% endif %}
+    {% if share.expires_at %}<div class="hint">{{ 'این پیوند در تاریخ ' if fa else 'Link expires on ' }}{{ share.expires_at }}</div>{% endif %}
+  {% endif %}
+</div>
+</body>
+</html>

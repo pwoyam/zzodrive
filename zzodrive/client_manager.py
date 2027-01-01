@@ -18,7 +18,22 @@ SESSION_PATH = config.CONFIG_DIR / "bot_session"
 _LOOP = None
 _THREAD = None
 _CLIENT = None
+_CLIENT_LOCK = None
 _INIT_LOCK = threading.RLock()
+
+
+def _get_client_lock():
+    """Lazily create the asyncio lock used to serialise client startup.
+
+    Without this lock, two coroutines (e.g. the startup sync listener and an
+    upload arriving while Telethon is still connecting) could both see
+    ``_CLIENT is None`` and create two TelegramClient instances on the same
+    SQLite session file — which fails with "database is locked".
+    """
+    global _CLIENT_LOCK
+    if _CLIENT_LOCK is None:
+        _CLIENT_LOCK = asyncio.Lock()
+    return _CLIENT_LOCK
 
 
 def _run_loop():
@@ -78,51 +93,53 @@ def _make_kwargs():
 
 async def _get_client():
     global _CLIENT
-    if _CLIENT is not None:
+    async with _get_client_lock():
+        if _CLIENT is not None:
+            try:
+                if _CLIENT.is_connected():
+                    return _CLIENT
+            except Exception:
+                pass
+            # was connected but died — drop it
+            try:
+                await _CLIENT.disconnect()
+            except Exception:
+                pass
+            _CLIENT = None
+
+        token = config.get("ZZODRIVE_BOT_TOKEN")
+        if not token:
+            raise RuntimeError("Bot token not set")
+
+        kwargs = _make_kwargs()
+        client = TelegramClient(
+            str(SESSION_PATH),
+            config.get_api_id(),
+            config.get_api_hash(),
+            **kwargs,
+        )
+        await client.start(bot_token=token)
+        _CLIENT = client
+
+        # Register bot command handlers (only once per client)
         try:
-            if _CLIENT.is_connected():
-                return _CLIENT
-        except Exception:
-            pass
-        # was connected but died — drop it
-        try:
-            await _CLIENT.disconnect()
-        except Exception:
-            pass
-        _CLIENT = None
+            from . import bot_commands
+            bot_commands.register(client)
+        except Exception as e:
+            print(f"[client_manager] bot_commands register failed: {e}")
 
-    token = config.get("ZZODRIVE_BOT_TOKEN")
-    if not token:
-        raise RuntimeError("Bot token not set")
-
-    kwargs = _make_kwargs()
-    client = TelegramClient(
-        str(SESSION_PATH),
-        config.get_api_id(),
-        config.get_api_hash(),
-        **kwargs,
-    )
-    await client.start(bot_token=token)
-    _CLIENT = client
-
-    # Register bot command handlers (only once per client)
-    try:
-        from . import bot_commands
-        bot_commands.register(client)
-    except Exception as e:
-        print(f"[client_manager] bot_commands register failed: {e}")
-
-    return _CLIENT
+        return _CLIENT
 
 
 async def _close_client():
     global _CLIENT
-    if _CLIENT is not None:
-        try:
-            await _CLIENT.disconnect()
-        except Exception:
-            pass
-        _CLIENT = None
+    async with _get_client_lock():
+        if _CLIENT is not None:
+            try:
+                await _CLIENT.disconnect()
+            except Exception:
+                pass
+            _CLIENT = None
 
 
 def get_client():

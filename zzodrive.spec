@@ -30,6 +30,7 @@ a = Analysis(
         'waitress',
         'aiofasttelethonhelper',
         'python_socks',
+        'cryptg',
     ],
     hookspath=[],
     hooksconfig={},
