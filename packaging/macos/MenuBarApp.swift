@@ -11,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusMenuItem: NSMenuItem!
     private var openMenuItem: NSMenuItem!
     private var copyMenuItem: NSMenuItem!
+    private var mountMenuItem: NSMenuItem!
+    private var copyDavMenuItem: NSMenuItem!
     private var restartMenuItem: NSMenuItem!
     private var dataFolderMenuItem: NSMenuItem!
 
@@ -61,7 +63,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            if let img = NSImage(systemSymbolName: "folder.fill", accessibilityDescription: "zzoDrive") {
+            let iconURL = Bundle.main.resourceURL?.appendingPathComponent("MenuBarIcon.png")
+            if let iconURL = iconURL, let img = NSImage(contentsOf: iconURL) {
+                img.isTemplate = true
+                img.size = NSSize(width: 18, height: 18)
+                button.image = img
+            } else if let img = NSImage(systemSymbolName: "externaldrive.fill", accessibilityDescription: "zzoDrive") {
                 img.isTemplate = true
                 img.size = NSSize(width: 18, height: 18)
                 button.image = img
@@ -87,6 +94,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         copyMenuItem = NSMenuItem(title: "کپی آدرس داشبورد", action: #selector(copyURL), keyEquivalent: "c")
         copyMenuItem.target = self
         menu.addItem(copyMenuItem)
+
+        mountMenuItem = NSMenuItem(title: "اتصال درایو در Finder", action: #selector(mountInFinder), keyEquivalent: "m")
+        mountMenuItem.target = self
+        menu.addItem(mountMenuItem)
+
+        copyDavMenuItem = NSMenuItem(title: "کپی آدرس WebDAV", action: #selector(copyDavURL), keyEquivalent: "")
+        copyDavMenuItem.target = self
+        menu.addItem(copyDavMenuItem)
         menu.addItem(.separator())
 
         restartMenuItem = NSMenuItem(title: "شروع مجدد سرور", action: #selector(restartServer), keyEquivalent: "r")
@@ -121,6 +136,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let ready = isReady
         openMenuItem.isEnabled = ready || ownsServer
         copyMenuItem.isEnabled = ready
+        mountMenuItem.isEnabled = ready
+        copyDavMenuItem.isEnabled = ready
         let canRestart = ownsServer || (!ready && serverProcess == nil)
         restartMenuItem.isEnabled = canRestart
         restartMenuItem.title = ownsServer ? "شروع مجدد سرور" : "راه‌اندازی سرور"
@@ -280,6 +297,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(text, forType: .string)
+    }
+
+    @objc private func copyDavURL() {
+        let text = "http://127.0.0.1:\(port)/dav/"
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(text, forType: .string)
+    }
+
+    @objc private func mountInFinder() {
+        guard isReady else { return }
+        let url = "http://127.0.0.1:\(port)/dav/"
+        let script = "tell application \"Finder\" to mount volume \"\(url)\""
+        var errorInfo: NSDictionary?
+        if let appleScript = NSAppleScript(source: script) {
+            appleScript.executeAndReturnError(&errorInfo)
+        }
+        if let errorInfo = errorInfo {
+            let alert = NSAlert()
+            alert.messageText = "اتصال درایو در Finder انجام نشد"
+            alert.informativeText = (errorInfo[NSAppleScript.errorMessage] as? String)
+                ?? "می‌توانی دستی از منوی Finder → Go → Connect to Server آدرس \(url) را وارد کنی."
+            alert.alertStyle = .warning
+            alert.runModal()
+        }
     }
 
     @objc private func restartServer() {

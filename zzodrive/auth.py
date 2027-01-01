@@ -112,6 +112,13 @@ def check_auth():
     if request.path.startswith("/api/"):
         return jsonify({"error": "Unauthorized. Provide ?token=... or set the cookie."}), 401
 
+    # WebDAV clients (Finder, Windows Explorer) only understand HTTP Basic auth,
+    # so advertise the challenge instead of returning the HTML login page.
+    if request.path == "/dav" or request.path.startswith("/dav/"):
+        resp = Response("Unauthorized", status=401, mimetype="text/plain")
+        resp.headers["WWW-Authenticate"] = 'Basic realm="zzoDrive"'
+        return resp
+
     # HTML page for browser
     html = f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>zzoDrive — Access</title>

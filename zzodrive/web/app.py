@@ -14,6 +14,7 @@ from flask import (
 
 from .. import config, index, telegram_client, progress, about, folders, auth, client_manager, proxies
 from .. import i18n
+from .. import webdav
 from ..version import VERSION
 
 
@@ -54,6 +55,9 @@ def _safe_filename(name):
 
 
 app = Flask(__name__)
+
+# WebDAV endpoint (mount as a network drive in Finder / Explorer)
+app.register_blueprint(webdav.webdav_bp)
 
 # Install LAN auth middleware (v2.0.1 security fix)
 auth.install_middleware(app)

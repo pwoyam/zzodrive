@@ -508,6 +508,21 @@ def update_remote_path(msg_id, new_path):
         _maybe_auto_backup()
 
 
+def update_location(msg_id, name, new_path):
+    """Atomically rename a file: update both its display name and remote_path."""
+    with _LOCK:
+        conn = _get_conn()
+        try:
+            conn.execute(
+                "UPDATE files SET name = ?, remote_path = ? WHERE msg_id = ?",
+                (name, new_path, msg_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        _maybe_auto_backup()
+
+
 def find(msg_id):
     with _LOCK:
         conn = _get_conn()
